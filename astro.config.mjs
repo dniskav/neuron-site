@@ -22,7 +22,7 @@ export default defineConfig({
   output: 'static',
   integrations: [sitemap(), stripRef()],
   i18n: {
-    defaultLocale: 'es',
+    defaultLocale: 'en',
     locales: ['es', 'en', 'pt', 'fr'],
     routing: {
       prefixDefaultLocale: false,

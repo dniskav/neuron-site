@@ -15,11 +15,15 @@ const T = layoutText(locale);
 </details>
 
 <script>
-  /* al cambiar de idioma se sigue en la misma pantalla */
+  import { LANG_KEY } from '../../i18n/core';
+
+  /* al cambiar de idioma se guarda la elección y se sigue en la misma pantalla */
   const box = document.getElementById('lang') as HTMLDetailsElement | null;
   box?.addEventListener('click', (e) => {
     const a = (e.target as HTMLElement).closest('a[data-lang]') as HTMLAnchorElement | null;
-    if (a && location.hash) a.hash = location.hash;
+    if (!a) return;
+    try { localStorage.setItem(LANG_KEY, a.dataset.lang!); } catch { /* sin almacenamiento: solo no se recuerda */ }
+    if (location.hash) a.hash = location.hash;
   });
   document.addEventListener('click', (e) => { if (box?.open && !box.contains(e.target as Node)) box.open = false; });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && box?.open) box.open = false; });

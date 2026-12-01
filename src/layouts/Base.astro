@@ -2,13 +2,17 @@
 import '../styles/base.css';
 import { SCREENS } from '../data/nav';
 import LangSwitch from '../components/ui/LangSwitch.astro';
-import { LOCALES, DEFAULT_LOCALE, localePath, toLocale } from '../i18n/core';
+import { LOCALES, DEFAULT_LOCALE, LANG_KEY, localePath, toLocale } from '../i18n/core';
 import { layoutText } from '../i18n/layout';
 
 const locale = toLocale(Astro.currentLocale);
 const T = layoutText(locale);
 const base = import.meta.env.BASE_URL;
 const alternate = (l: (typeof LOCALES)[number]) => new URL(localePath(l, base), Astro.site).href;
+
+/* solo en la portada por defecto: si ya se eligió otro idioma, se va a él antes de pintar */
+const saved = Object.fromEntries(LOCALES.filter((l) => l !== DEFAULT_LOCALE).map((l) => [l, localePath(l, base)]));
+const goToSaved = `try{var p=${JSON.stringify(saved)}[localStorage.getItem(${JSON.stringify(LANG_KEY)})];if(p)location.replace(p+location.search+location.hash)}catch(e){}`;
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -23,6 +27,7 @@ const jsonLd = {
 <html lang={locale}>
   <head>
     <meta charset="utf-8" />
+    {locale === DEFAULT_LOCALE && <script is:inline set:html={goToSaved} />}
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{T.title}</title>
     <meta name="description" content={T.description} />
