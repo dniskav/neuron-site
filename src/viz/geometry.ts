@@ -1,3 +1,4 @@
+import { sharedText } from '../i18n/shared';
 import { bez, type Pt } from './core/canvas';
 import { lcg } from './core/rng';
 
@@ -34,7 +35,8 @@ export interface NeuronGeometry {
 }
 
 const CH: [number, number, number][] = [[255, 96, 84], [96, 214, 112], [104, 152, 255]];
-const CHN = ['rojo', 'verde', 'azul'];
+/** Los nombres de los tres canales en el idioma de la página (se piden al montar cada diseño). */
+const channelNames = (): string[] => sharedText().channels;
 
 export function branchesOf(pts: Pt[], at: number[], rnd: () => number, lenBase: number, lenVar: number) {
   return at.map((k) => {
@@ -63,7 +65,7 @@ export function threeInputGeometry(): NeuronGeometry {
     const end: Pt = [S.x + Math.cos(d.a) * S.r * 0.85, S.y + Math.sin(d.a) * S.r * 0.85];
     const pts: Pt[] = [];
     for (let k = 0; k < N; k++) pts.push(bez(d.tip, d.c1, d.c2, end, k / (N - 1)));
-    return { pts, tip: d.tip, branches: branchesOf(pts, [11, 22], rnd, 14, 14), rgb: CH[i], name: CHN[i], labelBelow: i === 2 };
+    return { pts, tip: d.tip, branches: branchesOf(pts, [11, 22], rnd, 14, 14), rgb: CH[i], name: channelNames()[i], labelBelow: i === 2 };
   });
   const AN = 60, AXEND = 462, axon: Pt[] = [];
   for (let i = 0; i < AN; i++) {
@@ -124,7 +126,7 @@ export function teamLayout(k: number): NetworkLayout {
   const conn1 = tips.map((tp, i) => first.map((n) => curve(tp, edge(n, ang1[i]))));
   const rnd = lcg(11);
   const twigs = tips.map((_, i) => branchesOf(conn1[i][0], [5, 11], rnd, 12, 12));
-  const CH: [number, number, number][] = [[255, 96, 84], [96, 214, 112], [104, 152, 255]], CHN = ['rojo', 'verde', 'azul'];
+  const CH: [number, number, number][] = [[255, 96, 84], [96, 214, 112], [104, 152, 255]], CHN = channelNames();
   const firstGeoms: NeuronGeometry[] = first.map((n, j) => ({
     body: n,
     dendrites: tips.map((tp, i): Dendrite => ({
@@ -213,7 +215,7 @@ export function layerLayout(n: number): NetworkLayout {
     const axon: Pt[] = [[b.x + b.r * 0.9, b.y], [b.x + b.r * 0.9 + 36, b.y]], end = axon[1];
     return {
       body: b,
-      dendrites: tips.map((tp, i): Dendrite => ({ pts: conn[i][j], tip: tp, branches: j === 0 ? twigs[i] : [], rgb: CH[i], name: j === 0 ? CHN[i] : '', labelBelow: i === 2, tipGlow: j === 0 })),
+      dendrites: tips.map((tp, i): Dendrite => ({ pts: conn[i][j], tip: tp, branches: j === 0 ? twigs[i] : [], rgb: CH[i], name: j === 0 ? channelNames()[i] : '', labelBelow: i === 2, tipGlow: j === 0 })),
       axon, terminal: [end[0] + 9, end[1]],
       origin: j === 0 ? origin : undefined, sharedOrigin: j > 0, size: { w: W, h: H },
     };

@@ -10,12 +10,13 @@
  */
 import type { NetworkN } from '@dniskav/neuron';
 import {
-  BLOCK_LABEL, BOUND_LABEL, BRAIN_SCALE, CONT_LABEL, CURVE_LABEL, HIDDEN, HW, INPUT_NAMES, PLATEAU, RULES, TEAM, WALLS_LABEL, blockBox, blockExplain, boundExplain, caught, contExplain, curveExplain, rulesOf, feats, finalDrop, newBlockState, newModel,
-  nextJourney, paddleAt, passesFor, predictX, refill, restart, returned, reviewChunk, review, teamActNames, wallsExplain,
+  BLOCK_LABEL, BOUND_LABEL, BRAIN_SCALE, CONT_LABEL, CURVE_LABEL, HIDDEN, HW, PLATEAU, RULES, TEAM, WALLS_LABEL, blockBox, blockExplain, boundExplain, caught, contExplain, curveExplain, rulesOf, feats, finalDrop, newBlockState, newModel,
+  inputNames, nextJourney, paddleAt, passesFor, predictX, refill, restart, returned, reviewChunk, review, teamActNames, wallsExplain,
   type BlockState, type Drop, type Journey, type Kind, type Part, type Prev, type Rules, type Team,
 } from '../../data/paleta';
 import { WINDOW, buildScript, runAuto, type AutoApi, type AutoCtx } from '../../data/paletaAuto';
 import { newPaletaCodeState, rawText, renderCodeHtml, type PaletaCodeState } from '../../data/paletaCode';
+import { paletaText } from '../../i18n/paleta';
 import { TAU, font, glow, rrect } from '../../viz/core/canvas';
 import { createLoop } from '../../viz/core/loop';
 import { reducedMotion } from '../../viz/core/motion';
@@ -68,7 +69,7 @@ const CHUNK = 10;
 const PERFECT = 100;
 const REF = { solo: 0.06, equipo: 0.05 };
 const clamp01 = (x: number): number => Math.max(0, Math.min(1, x));
-const f2 = (x: number): string => x.toFixed(2);
+const f2 = (x: number): string => paletaText().num(x);
 
 /** Cómo se ve cada neurona: sin su bulbo propio (el número que dice lo dibuja la pantalla). */
 function viewOptions(kind: Kind): (layer: number, neuron: number, last: boolean) => NeuronViewOptions {
@@ -76,8 +77,9 @@ function viewOptions(kind: Kind): (layer: number, neuron: number, last: boolean)
   return (_l, n) => ({ wMax: solo ? 1.5 : 3, levelMin: solo ? -1.5 : -3, levelMax: solo ? 2.5 : 3, phase: 1.7 * (n + 1), chargeGain: 0.5, tint: false, lineLabel: false, bulb: false });
 }
 function layoutOf(kind: Kind): NetworkLayout | undefined {
-  if (kind === 'solo') { const g = soloGeometry(INPUT_NAMES, HUES); return { size: g.size, neurons: [[g]] }; }
-  return namedColumnsLayout([INPUT_NAMES.length, HIDDEN, 1], INPUT_NAMES, HUES).layout;
+  const names = inputNames();
+  if (kind === 'solo') { const g = soloGeometry(names, HUES); return { size: g.size, neurons: [[g]] }; }
+  return namedColumnsLayout([names.length, HIDDEN, 1], names, HUES).layout;
 }
 /** Longitud de cada tramo de un camino (en unidades del campo) y total. */
 function lengths(path: [number, number][]): { seg: number[]; len: number } {
@@ -97,6 +99,8 @@ function posAt(path: [number, number][], seg: number[], dist: number): [number, 
 
 export function startPaleta(): void {
   const reduced = reducedMotion();
+  /** Los textos en el idioma de la página. */
+  const TX = paletaText(), T = TX.screen;
   const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
   const fcv = $<HTMLCanvasElement>('pafield'), ncv = $<HTMLCanvasElement>('panet'), mcv = $<HTMLCanvasElement>('pameter'), sec = $('paleta');
   const goBtn = $<HTMLButtonElement>('pago'), b10 = $<HTMLButtonElement>('pa10'), b100 = $<HTMLButtonElement>('pa100');
@@ -161,13 +165,13 @@ export function startPaleta(): void {
   /** La frase de la línea de la curva: «12/20 atrapadas (60 %) · 300 guardadas»; si ya no mejora, eso ocupa el sitio de las guardadas. */
   const countText = (): string => {
     const n = recent.length;
-    if (!n) return 'Ninguna bola todavía';
-    return okCount() + '/' + n + ' atrapadas (' + Math.round((okCount() / n) * 100) + ' %)' + (flatNow() ? ' · ya no mejora' : ' · ' + saved.length + (saved.length === 1 ? ' guardada' : ' guardadas'));
+    if (!n) return T.noBalls;
+    return T.count(okCount(), n, Math.round((okCount() / n) * 100)) + (flatNow() ? T.countFlat : T.countSaved(saved.length));
   };
   const curveLoop = mountLearningCurve($('pastrip'), {
     history: () => curve, plateau: () => plateau(curve.recent, curve.total - curve.recent.length, PLATEAU), window: 20, minX: 50, yMax: () => 1,
-    yLabel: () => '100 %', yLabelAt: 'left', empty: 'aquí irá el % de bolas atrapadas',
-    aria: () => 'Curva de aprendizaje: bolas atrapadas (media de 20) en las ' + curve.total + ' bolas de esta red' + (curve.total ? ', ahora ' + Math.round((curve.meanLast(20) ?? 0) * 100) + ' por ciento' : '') + (flatNow() ? '. ' + FLAT_MESSAGE + ' Sigue ajustándose, pero ya no mejora.' : '') + '.',
+    yLabel: () => T.curveTop, yLabelAt: 'left', empty: T.curveEmpty,
+    aria: () => T.curveAria(curve.total) + (curve.total ? T.curveAriaNow(Math.round((curve.meanLast(20) ?? 0) * 100)) : '') + (flatNow() ? '. ' + FLAT_MESSAGE + ' ' + T.stillAdjusting : '') + '.',
   });
   /**
    * Un cerebro lleno y un % bajo es CORRECTO: el llenado es lo que ha cambiado cada neurona; el % es lo que acierta la red entera.
@@ -177,7 +181,7 @@ export function startPaleta(): void {
   function paintBrainNote(): void {
     const n = recent.length, travel = nv.observed.travelFlat();
     const changed = kind === 'solo' && walls && n >= 10 && okCount() / n < 0.5 && fillOf(travel[0] ?? 0, BRAIN_SCALE.solo) >= 0.6;
-    noteEl.hidden = !changed; noteEl.textContent = changed ? 'Ha cambiado mucho, pero una sola neurona no puede con los rebotes.' : '';
+    noteEl.hidden = !changed; noteEl.textContent = changed ? T.brainStuck : '';
   }
   function paintStrip(): void { countEl.textContent = countText(); curveLoop.redraw(); paintBrainNote(); }
   function paintButtons(): void {
@@ -186,23 +190,21 @@ export function startPaleta(): void {
     walls$.paint({ label: WALLS_LABEL(walls), on: walls, explain: wallsExplain(walls) });
     cont$.paint({ label: CONT_LABEL(cont), on: cont, explain: contExplain(cont) });
     block$.paint({ label: BLOCK_LABEL(blockOn), on: blockOn, explain: blockExplain(blockOn) });
-    teamBtn.textContent = 'Cerebro: ' + (kind === 'equipo' ? 'equipo' : 'neurona'); teamBtn.setAttribute('aria-pressed', kind === 'equipo' ? 'true' : 'false');
+    teamBtn.textContent = TX.toggles.brain(kind === 'equipo'); teamBtn.setAttribute('aria-pressed', kind === 'equipo' ? 'true' : 'false');
     teamBtn.classList.toggle('on', kind === 'equipo');
     const [actMid, actEnd] = teamActNames(team);
     curve$.paint({ label: CURVE_LABEL(team.curve), fn: actMid, on: team.curve, tint: true, explain: curveExplain(team.curve, walls), disabled: dis });
     bound$.paint({ label: BOUND_LABEL(team.bounded), fn: actEnd, on: team.bounded, tint: true, explain: boundExplain(team.bounded), disabled: dis });
     sec.dataset.walls = walls ? '1' : '0'; sec.dataset.kind = kind;
-    ncv.setAttribute('aria-label', kind === 'solo'
-      ? 'La neurona real: recibe dónde está la bola, cuánto se inclina y a qué altura empieza a bajar, y dice dónde cree que caerá. Al aprender, después de responder llega la corrección y las conexiones cambian de grosor.'
-      : 'Un equipo real: la bola entra por tres conexiones a ocho neuronas ayudantes, y la última dice dónde cree que caerá. Al aprender llega la corrección y las conexiones cambian de grosor.');
+    ncv.setAttribute('aria-label', T.netAria(kind === 'equipo'));
   }
-  const streakTxt = (): string => (cont && streak > 0 ? ' · la ha devuelto ' + streak + (streak === 1 ? ' vez seguida' : ' veces seguidas') + (best > streak ? ' (récord ' + best + ')' : '') : '');
+  const streakTxt = (): string => (cont && streak > 0 ? T.streak(streak, best) : '');
   function idleStatus(): string {
     if (cont && gameMsg) return gameMsg;
-    if (!saved.length) return (kind === 'solo' ? 'Neurona nueva' : 'Equipo nuevo') + ' · pulsa «Lanzar bola»';
+    if (!saved.length) return T.newNet(kind === 'equipo') + T.pressGo;
     const n = recent.length;
-    if (flatNow()) return FLAT_MESSAGE + (kind === 'solo' && walls ? ' Prueba «Cerebro: equipo».' : '');
-    return 'Atrapó ' + okCount() + ' de ' + (n >= WINDOW ? 'las últimas ' : '') + n;
+    if (flatNow()) return FLAT_MESSAGE + (kind === 'solo' && walls ? T.tryTeam : '');
+    return T.caughtOf(okCount(), n, n >= WINDOW);
   }
   function pushRecent(ok: boolean): void { curve.add(ok ? 1 : 0); recent.push(ok); while (recent.length > WINDOW) recent.shift(); }
   function updateCode(): void { code.patch({ kind, walls, ceiling: cont, rebound: cont, block: blockOn, team: { ...team }, saved: saved.slice(-400) }); }
@@ -236,21 +238,21 @@ export function startPaleta(): void {
    *  y vacía las caídas guardadas, la tira y el contador (si no, reaprendería al instante de la memoria). */
   function reset(): void {
     setModel(kind);
-    setStatus((kind === 'solo' ? 'Neurona nueva' : 'Equipo nuevo') + ', sin saber nada · pulsa «Lanzar bola»');
-    say('Empiezas de cero: una red nueva con la misma configuración y ninguna caída guardada.');
+    setStatus(T.fromZero(kind === 'equipo'));
+    say(T.resetSay);
   }
   /** Para «Míralo solo»: el guion parte siempre de lo mismo (neurona, sin paredes, techo sí, sin rebote). */
   function resetDefaults(): void {
     walls = RULES.walls; cont = RULES.rebound; blockOn = !!RULES.block; team = { ...TEAM }; setModel('solo');
-    say('Vuelves a empezar: una neurona nueva, sin ninguna caída guardada.');
+    say(T.restartSay);
   }
   function setWalls(on: boolean): void {
     if (walls === on) return;
     cancelRun(); sec.dataset.tog = 'walls';
     walls = on; saved = []; recent.length = 0; curve.reset(); marks.pred = marks.land = marks.shown = null; trail = null;
     updateCode(); paintStrip(); paintButtons();
-    setStatus(on ? 'Con paredes la bola rebota · las caídas de antes ya no sirven · lanza bolas' : 'Sin paredes · lanza bolas');
-    say(on ? 'Paredes puestas: la bola rebota. Se borran las caídas guardadas.' : 'Sin paredes. Se borran las caídas guardadas.');
+    setStatus(T.wallsStatus(on));
+    say(T.wallsSay(on));
     redraw();
   }
   /** «Juego continuo» no cambia lo que se aprende (toda bajada empieza en el techo): las caídas guardadas siguen valiendo. */
@@ -273,8 +275,8 @@ export function startPaleta(): void {
   function setBrain(k: Kind): void {
     if (k === kind) return;
     setModel(k);
-    setStatus((k === 'equipo' ? 'Equipo nuevo' : 'Neurona nueva') + ', sin saber nada · pulsa «Lanzar bola»');
-    say(k === 'equipo' ? 'Ahora hay un equipo de ' + HIDDEN + ' neuronas ayudantes, nuevo y vacío.' : 'Ahora hay una sola neurona, nueva y vacía.');
+    setStatus(T.fromZero(k === 'equipo'));
+    say(k === 'equipo' ? T.teamSay(HIDDEN) : T.soloSay);
   }
   function useTeam(): void { setBrain('equipo'); }
   /** Un interruptor del equipo: la red nace NUEVA y vacía (con las paredes como estén), tira y contador a cero. */
@@ -283,7 +285,7 @@ export function startPaleta(): void {
     if (next.curve === team.curve && next.bounded === team.bounded) return;
     team = next; sec.dataset.tog = which;
     setModel('equipo');
-    setStatus('Equipo nuevo, sin saber nada · pulsa «Lanzar bola»');
+    setStatus(T.fromZero(true));
     say(which === 'curve' ? curveExplain(team.curve, walls) : boundExplain(team.bounded));
   }
 
@@ -326,7 +328,7 @@ export function startPaleta(): void {
     if (!bs.block) return;
     if (shownBlock?.b) poofs.push({ b: shownBlock.b, t: 0 });
     bs.block = null; shownBlock = null;
-    say('La bola choca con el bloque, rebota y el bloque desaparece.');
+    say(T.blockHit);
   }
   /** El próximo viaje: la bola que sale rebotada de la paleta, o una nueva desde el techo; con el bloque que haya en el campo. */
   const pick = (): Journey => { syncBlock(); return nextJourney(saved.length, carry, rulesNow(), bs.block); };
@@ -347,7 +349,7 @@ export function startPaleta(): void {
     b.hitAt = p.hit !== undefined ? L.seg.slice(0, p.hit).reduce((a, c) => a + c, 0) : null;
     const afterBlock = i > 0 && b.j.parts[i - 1].hit !== undefined;
     if (p.kind === 'fall') { b.d = p.d; beginDescent(b, p.d, afterBlock); }
-    else { b.d = null; setStatus(afterBlock ? 'La bola rebota en el bloque y sube…' : i === 0 && returned(b.j) ? 'La paleta la devuelve hacia arriba…' : 'La bola sube…'); }
+    else { b.d = null; setStatus(afterBlock ? T.upFromBlock : i === 0 && returned(b.j) ? T.upFromPaddle : T.up); }
   }
   const inputs01 = (d: Drop): number[] => [clamp01(d.x), clamp01((d.slope + 1.2) / 2.4), clamp01((d.y - 0.5) / 0.5)];
   /**
@@ -361,7 +363,7 @@ export function startPaleta(): void {
     nv.respond(feats(d));
     look = { d, pred: b.pred, hs: kind === 'equipo' ? net.layers[0].neurons.map((n) => Math.abs(n.predict(feats(d)))) : [], stage: 'in', t: 0, sc: Math.max(0.3, Math.min(1, b.lens[b.idx].len / 1.25)), re };
     if (!re) { marks.pred = null; marks.shown = null; shownPred = null; }
-    setStatus((re ? 'Rebotó en el bloque: vuelve a mirar y corrige…' : 'Mirando la bola… cae mientras la neurona piensa') + streakTxt());
+    setStatus(T.looking(re) + streakTxt());
   }
   /** La predicción existe: la paleta empieza a ir hacia ella (la bola sigue bajando). */
   function emerge(l: Look): void {
@@ -369,7 +371,7 @@ export function startPaleta(): void {
     shownPred = { v: l.pred, t: 0 };
     marks.pred = l.pred; if (marks.shown === null) marks.shown = l.pred; paddle.target = paddleAt(l.pred);
     look = null;
-    setStatus((l.re ? 'Ahora cree que caerá aquí' : 'Cree que caerá aquí') + ' (x = ' + f2(l.pred) + ') · la paleta va allí' + streakTxt());
+    setStatus(T.guess(l.re, f2(l.pred)) + streakTxt());
   }
   function advanceLook(l: Look, dt: number): void {
     if (l.stage === 'in') { l.t += dt / (rate.in * l.sc); if (l.t >= 1) { l.t = 0; l.stage = kind === 'equipo' ? 'mid' : 'out'; } }
@@ -381,8 +383,8 @@ export function startPaleta(): void {
   let lastStreak = 0;
   function endMsg(ok: boolean): string {
     const n = ok ? streak : lastStreak;
-    const head = ok ? '¡' + n + ' seguidas, partida perfecta!' : n === 0 ? 'La bola cayó: la paleta no pudo devolverla ni una vez' : 'La bola cayó. La ha devuelto ' + n + (n === 1 ? ' vez seguida' : ' veces seguidas');
-    return head + (best > 0 ? ' · récord ' + best : '') + ' · pulsa «Lanzar bola» para otra partida';
+    const head = ok ? T.perfect(n) : n === 0 ? T.lostNone : T.lostAfter(n);
+    return head + (best > 0 ? T.record(best) : '') + T.again;
   }
   function land(b: Ball): void {
     const d = b.d as Drop, ok = caught(b.pred, d.land);
@@ -401,7 +403,7 @@ export function startPaleta(): void {
     }
     ball = null; syncBlock();   // si el bloque se llevó el golpe, aparece otro
     updateCode(); code.cur('ej', saved.length - 1); code.mode('learn'); paintStrip();
-    setStatus(cont && queue.endless && queue.left <= 0 ? gameMsg : (ok ? '¡Atrapada!' : 'No la atrapó: cayó a un lado.') + ' Ya sabe dónde cayó: la guarda y repasa' + streakTxt());
+    setStatus(cont && queue.endless && queue.left <= 0 ? gameMsg : T.landed(ok) + streakTxt());
     /* aprender ocurre en paralelo: la bola siguiente (o la rebotada) ya se está moviendo */
     if (b.mode === 'slow') rv = { active: true, done: 0, total: passesFor(kind, saved.length), rt: 0.05, chunk: 0 };
     else { review(net, saved, kind); trained = true; pulse(ref()); }
@@ -436,7 +438,7 @@ export function startPaleta(): void {
     if (ok) paddle.flash = 0.6; else paddle.bad = 0.6;
     if (queue.since >= SINCE || queue.left <= 0) {
       queue.since = 0; review(net, saved, kind); trained = true; pulse(ref());
-      paintStrip(); setStatus('Lanzando… ' + queue.done + '/' + (queue.done + queue.left) + ' · atrapadas ' + okCount() + ' de ' + recent.length);
+      paintStrip(); setStatus(T.batch(queue.done, queue.done + queue.left, okCount(), recent.length));
     }
   }
 
@@ -451,7 +453,7 @@ export function startPaleta(): void {
 
   function tick(dt: number): void {
     if (phase === 'idle' && queue.left > 0) {
-      if (queue.mode === 'batch') { phase = 'batch'; setStatus('Lanzando… 0/' + queue.left); } else startBall();
+      if (queue.mode === 'batch') { phase = 'batch'; setStatus(T.batchStart(queue.left)); } else startBall();
     }
     if (phase === 'ball') {
       if (ball) advanceBall(ball, dt);
@@ -469,7 +471,7 @@ export function startPaleta(): void {
         reviewChunk(net, saved, kind, n, rv.chunk++);
         rv.done += n; trained = true; pulse(ref());
         rv.rt = 0.07;
-        if (rv.done >= rv.total) { rv.active = false; if (phase === 'ball' && !ball) setStatus('repasó ' + rv.total + ' veces'); }
+        if (rv.done >= rv.total) { rv.active = false; if (phase === 'ball' && !ball) setStatus(T.reviewed(rv.total)); }
       }
     }
     /* la paleta: código normal. Va adonde se le dice, a su velocidad, y se para */
@@ -587,12 +589,12 @@ export function startPaleta(): void {
     if (marks.pred !== null) {
       const mx = X(clamp01(marks.shown ?? marks.pred)), a = 0.95;
       ctx.fillStyle = 'rgba(' + GOLD + ',' + a + ')'; ctx.beginPath(); ctx.moveTo(mx - 6, yL - 22); ctx.lineTo(mx + 6, yL - 22); ctx.lineTo(mx, yL - 12); ctx.closePath(); ctx.fill();
-      label(ctx, 'cree: aquí', mx, yL - 31, w, GOLD, a);
+      label(ctx, T.markGuess, mx, yL - 31, w, GOLD, a);
     }
     if (marks.land !== null) {
       const mx = X(marks.land);
       ctx.fillStyle = 'rgba(' + GREEN + ',.95)'; ctx.beginPath(); ctx.moveTo(mx - 6, yL + 20); ctx.lineTo(mx + 6, yL + 20); ctx.lineTo(mx, yL + 11); ctx.closePath(); ctx.fill();
-      label(ctx, 'cayó: aquí', mx, yL + 30, w, GREEN, 0.95);
+      label(ctx, T.markLand, mx, yL + 30, w, GREEN, 0.95);
     }
     void t;
   }
@@ -627,7 +629,7 @@ export function startPaleta(): void {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = font(fs * 1.15); ctx.fillStyle = sp ? 'rgba(255,233,160,' + (0.35 + 0.65 * al) + ')' : 'rgba(255,224,138,.4)';
     ctx.fillText(sp ? f2(sp.v) : '?', tx, ty - fs * 1.7);
-    ctx.font = font(fs * 0.8); ctx.fillStyle = 'rgba(141,137,125,.95)'; ctx.fillText('cree', tx, ty + fs * 1.5);
+    ctx.font = font(fs * 0.8); ctx.fillStyle = 'rgba(141,137,125,.95)'; ctx.fillText(T.outLabel, tx, ty + fs * 1.5);
     ctx.restore();
     ctx.textAlign = 'left';
   }
@@ -647,7 +649,7 @@ export function startPaleta(): void {
   const meterLoop = mountBrainMeter({
     canvas: mcv, meter, reduced, dt: (dt) => pause.scale(dt),
     labelSize: 40,
-    aria: () => brainAria(meter, recent.length ? Math.round((okCount() / recent.length) * 100) : null, 'de bolas atrapadas'),
+    aria: () => brainAria(meter, recent.length ? Math.round((okCount() / recent.length) * 100) : null, T.meterWhat),
   });
   function redraw(): void { fieldLoop.redraw(); netLoop.redraw(); meterLoop.redraw(); }
 
@@ -665,7 +667,7 @@ export function startPaleta(): void {
 
   // ---------- «Míralo solo»: el guion (src/data/paletaAuto.ts) llama a las MISMAS funciones que los botones ----------
   const auto = new AutoMode({
-    section: sec, button: $('paauto'), caption: $('pacap'), link: { id: 'snake', text: '→ Snake' }, pager, reduced,
+    section: sec, button: $('paauto'), caption: $('pacap'), link: { id: 'snake', text: T.next }, pager, reduced,
     say, keep: [$('papause')], paused: () => pause.paused,
     beforeStart: () => cancelRun(),
     onChange: () => paintButtons(),

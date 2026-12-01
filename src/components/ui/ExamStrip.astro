@@ -1,9 +1,13 @@
 ---
 /** La tira del examen: una muestra por color con su marca ✓/✗ (se maneja con `ExamChips`). */
 import { css } from '../../viz/core/colors';
+import { toLocale } from '../../i18n/core';
+import { sharedText } from '../../i18n/shared';
 interface Props { id: string; colors: number[][] }
 const { id, colors } = Astro.props as Props;
+const locale = toLocale(Astro.currentLocale);
+const T = sharedText(locale).exam;
 ---
-<div class="exam" id={id} role="group" aria-label={`Los ${colors.length} colores del examen`}>
-  {colors.map((c, i) => <div class="ex" aria-label={`Color ${i + 1} del examen`}><i style={`background:${css(c)}`}></i><span></span></div>)}
+<div class="exam" id={id} role="group" aria-label={T.group(colors.length)}>
+  {colors.map((c, i) => <div class="ex" aria-label={T.chip(i + 1)}><i style={`background:${css(c)}`}></i><span></span></div>)}
 </div>

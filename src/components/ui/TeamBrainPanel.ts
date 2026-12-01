@@ -1,6 +1,8 @@
 import type { NetworkN } from '@dniskav/neuron';
 import { brainText, verdictOf } from '../../data/equipoCode';
-import { TAGFULL, flatOf, fracText, snapNet, computeTeamCmp, type SpecTag, type TeamCmp } from '../../data/equipo';
+import { flatOf, fracText, snapNet, computeTeamCmp, type SpecTag, type TeamCmp } from '../../data/equipo';
+import { currentLocale, fmtPct, type Locale } from '../../i18n/core';
+import { equipoText } from '../../i18n/equipo';
 import { TEAM_HUE } from '../../viz/geometry';
 import { highlight } from '../../viz/highlight';
 import { Panel, bindCopy } from './Panel';
@@ -15,7 +17,7 @@ export interface TeamBrainState {
   results: Record<number, number>;
 }
 
-const WM = 20, LINEC = '255,224,138', CHAN = ['255,96,84', '96,214,112', '104,152,255'], CHN = ['rojo', 'verde', 'azul'];
+const WM = 20, LINEC = '255,224,138', CHAN = ['255,96,84', '96,214,112', '104,152,255'];
 const sq = (v: number): number => Math.sqrt(Math.min(1, Math.abs(v) / WM));
 const rowHTML = (label: string, c: string): string => '<div class="brow" style="--c:' + c + '"><span class="bl">' + label + '</span><div class="bt"><i class="bz"></i><i class="bb"></i></div><span class="bv">–</span></div>';
 
@@ -28,16 +30,16 @@ export function miniBars(flat: number[]): string {
   }).join('');
 }
 
-export function cmpRowInner(k: number, c: TeamCmp): string {
-  return '<span class="cl">' + k + (k === 1 ? ' neurona' : ' neuronas') + '</span><span class="cm2" aria-hidden="true">' + miniBars(c.flat) + '</span><span class="cp">' + c.pct + ' %</span>';
+export function cmpRowInner(k: number, c: TeamCmp, l: Locale = currentLocale()): string {
+  return '<span class="cl">' + equipoText(l).neurons(k) + '</span><span class="cm2" aria-hidden="true">' + miniBars(c.flat) + '</span><span class="cp">' + fmtPct(c.pct, l) + '</span>';
 }
 
-export function cmpPhrase(cmp: Record<number, TeamCmp>): string {
-  const t1 = cmp[1], t2 = cmp[2];
-  let txt = 'Con 1 neurona: ' + t1.pct + ' %' + (t1.yes === 0 ? ', y solo porque dice «no» a todo' : '') + '. Con 2 neuronas: ' + t2.pct + ' %';
-  const names = t2.tags.map((t) => TAGFULL[t.tag].replace('se enciende con ', ''));
-  if (t2.pct >= 90) txt += ' (una se enciende con ' + names[0] + ' y otra con ' + names[1] + ')';
-  return txt + '. Con 3: ' + cmp[3].pct + ' %.';
+export function cmpPhrase(cmp: Record<number, TeamCmp>, l?: Locale): string {
+  const t1 = cmp[1], t2 = cmp[2], T = equipoText(l);
+  let txt = T.cmpOne(t1.pct, t1.yes === 0) + ' ' + T.cmpTwo(t2.pct);
+  const names = t2.tags.map((t) => T.tagWhat[t.tag]);
+  if (t2.pct >= 90) txt += T.cmpWho(names[0], names[1]);
+  return txt + '. ' + T.cmpThree(cmp[3].pct);
 }
 
 interface Group { node: number; tag: number | null; rows: HTMLElement[]; tagEl: HTMLElement | null }
@@ -79,18 +81,19 @@ export class TeamBrainPanel {
 
   private build(k: number): void {
     this.builtK = k; this.groups = [];
+    const T = equipoText(), CHN = T.chan;
     let html = '';
     if (k === 1) {
-      html += '<p class="bsec">La neurona</p><div class="bars" data-g="0">' + CHN.map((n, i) => rowHTML(n, CHAN[i])).join('') + rowHTML('la línea', LINEC) + '</div>';
+      html += '<p class="bsec">' + T.theNeuron + '</p><div class="bars" data-g="0">' + CHN.map((n, i) => rowHTML(n, CHAN[i])).join('') + rowHTML(T.line, LINEC) + '</div>';
       this.groups.push({ node: 0, tag: null, rows: [], tagEl: null });
     } else {
       for (let j = 0; j < k; j++) {
-        html += '<p class="bsec" style="color:rgb(' + TEAM_HUE[j].join(',') + ')">Neurona ' + (j + 1) + '</p><p class="bnote btag" data-t="' + j + '"></p><div class="bars" data-g="' + j + '">' + CHN.map((n, i) => rowHTML(n, CHAN[i])).join('') + rowHTML('la línea', LINEC) + '</div>';
+        html += '<p class="bsec" style="color:rgb(' + TEAM_HUE[j].join(',') + ')">' + T.neuronN(j + 1) + '</p><p class="bnote btag" data-t="' + j + '"></p><div class="bars" data-g="' + j + '">' + CHN.map((n, i) => rowHTML(n, CHAN[i])).join('') + rowHTML(T.line, LINEC) + '</div>';
         this.groups.push({ node: j, tag: j, rows: [], tagEl: null });
       }
-      html += '<p class="bsec">La que decide</p><div class="bars" data-g="' + k + '">';
-      for (let q = 0; q < k; q++) html += rowHTML('neurona ' + (q + 1), TEAM_HUE[q].join(','));
-      html += rowHTML('la línea', LINEC) + '</div>';
+      html += '<p class="bsec">' + T.theDecider + '</p><div class="bars" data-g="' + k + '">';
+      for (let q = 0; q < k; q++) html += rowHTML(T.inputNeuron(q + 1), TEAM_HUE[q].join(','));
+      html += rowHTML(T.line, LINEC) + '</div>';
       this.groups.push({ node: k, tag: null, rows: [], tagEl: null });
     }
     this.groupsEl.innerHTML = html;
@@ -105,7 +108,7 @@ export class TeamBrainPanel {
     const bar = el.querySelector('.bb') as HTMLElement, wd = sq(v) * 50;
     bar.style.width = wd + '%'; bar.style.left = (v >= 0 ? 50 : 50 - wd) + '%';
     el.classList.toggle('neg', v < 0 && isW);
-    (el.querySelector('.bv') as HTMLElement).textContent = (v < 0 ? '−' : '+') + Math.abs(v).toFixed(2) + (v < 0 && isW ? ' · resta' : '');
+    (el.querySelector('.bv') as HTMLElement).textContent = (v < 0 ? '−' : '+') + Math.abs(v).toFixed(2) + (v < 0 && isW ? equipoText().subtracts : '');
   }
 
   private show(txt: string): void {
@@ -123,7 +126,7 @@ export class TeamBrainPanel {
   refresh(): void {
     const { net, k, trained, tags, results } = this.getState();
     if (this.builtK !== k) this.build(k);
-    const cmp = this.ensureCmp();
+    const cmp = this.ensureCmp(), T = equipoText();
     Object.keys(this.crows).forEach((key) => {
       const ke = +key, el = this.crows[ke];
       el.classList.toggle('tried', results[ke] !== undefined);
@@ -131,7 +134,7 @@ export class TeamBrainPanel {
       el.classList.toggle('sel', this.view === ke);
       el.setAttribute('aria-pressed', this.view === ke ? 'true' : 'false');
     });
-    this.headEl.textContent = 'Todo lo que sabe cabe en ' + (k === 1 ? 4 : k * 4 + k + 1) + ' números';
+    this.headEl.textContent = T.brainHead(k === 1 ? 4 : k * 4 + k + 1);
     let txt: string;
     if (net) {
       const sn = snapNet(net);
@@ -139,13 +142,13 @@ export class TeamBrainPanel {
         const nd = sn[g.node];
         nd.w.forEach((v, i) => this.setRow(g.rows[i], v, true));
         this.setRow(g.rows[nd.w.length], nd.b, false);
-        if (g.tagEl) g.tagEl.textContent = tags && g.tag !== null && tags[g.tag] ? TAGFULL[tags[g.tag].tag] + ' (' + fracText(tags[g.tag].f) + ')' : 'Su especialidad se mide en el examen.';
+        if (g.tagEl) g.tagEl.textContent = tags && g.tag !== null && tags[g.tag] ? T.tagFull[tags[g.tag].tag] + ' (' + fracText(tags[g.tag].f) + ')' : T.specialtyLater;
       });
-      this.noteEl.textContent = trained ? '' : 'Aún no ha aprendido: estos números son al azar.';
+      this.noteEl.textContent = trained ? '' : T.untrainedNote;
     }
     if (this.view !== null) txt = brainText(this.view, cmp[this.view].flat, verdictOf(this.view, cmp[this.view].flat), true);
     else if (net) { const fl = flatOf(snapNet(net)); txt = brainText(k, fl, verdictOf(k, fl), trained); }
-    else txt = '// Pulsa «Enséñale» o examina sin enseñarle:\n// aquí verás los números que aprende.';
+    else txt = T.emptyCode;
     this.show(txt);
   }
 }

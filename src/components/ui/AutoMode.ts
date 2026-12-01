@@ -1,3 +1,4 @@
+import { sharedText } from '../../i18n/shared';
 import type { Pager } from '../../viz/Pager';
 
 /** Lo que el guion recibe para esperar y rotular. `dead` es verdadero en cuanto la persona lo para o se lanza otro. */
@@ -46,7 +47,7 @@ export class AutoMode {
   private runId = 0;
   private label: string;
   constructor(private o: AutoModeOptions) {
-    this.label = o.label ?? '▶ Míralo solo';
+    this.label = o.label ?? sharedText().auto.watch;
     o.button.addEventListener('click', () => { if (this.running) this.stop(); else this.pending?.(); });
     /* cualquier otro control que toque la persona (o cambiar de pantalla, o de pestaña) detiene el modo automático */
     o.section.addEventListener('click', (e) => {
@@ -111,7 +112,7 @@ export class AutoMode {
     this.o.beforeStart?.();
     const id = ++this.runId;
     this.running = true; this.o.section.dataset.auto = '1';
-    this.o.button.textContent = '❚❚ Parar'; this.o.button.setAttribute('aria-pressed', 'true');
+    this.o.button.textContent = sharedText().auto.stop; this.o.button.setAttribute('aria-pressed', 'true');
     this.o.onChange?.(true);
     void run(this.handle(id)).then(() => { if (id === this.runId && this.running) this.end(); });
   }

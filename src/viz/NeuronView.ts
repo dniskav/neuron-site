@@ -1,3 +1,5 @@
+import type { Locale } from '../i18n/core';
+import { sharedText } from '../i18n/shared';
 import { TAU, glow, line, ptAt, font, type Pt } from './core/canvas';
 import { chan, css, lc, rgb, type Rgb } from './core/colors';
 import { reducedMotion } from './core/motion';
@@ -52,14 +54,9 @@ export interface NeuronVocab {
   wasLow?: string;
 }
 
-export const DEFAULT_VOCAB: NeuronVocab = {
-  origin: 'color',
-  neg: 'resta',
-  threshold: 'a partir de aquí: claro',
-  high: 'claro',
-  low: 'oscuro',
-  was: 'era',
-};
+/** El vocabulario de partida en el idioma de la página. */
+export const defaultVocab = (l?: Locale): NeuronVocab => ({ ...sharedText(l).vocab });
+export const DEFAULT_VOCAB: NeuronVocab = defaultVocab();
 
 export interface NeuronViewOptions {
   vocab?: Partial<NeuronVocab>;
@@ -140,7 +137,7 @@ export class NeuronView {
 
   constructor(readonly index: { layer: number; neuron: number }, geom: NeuronGeometry, opts: NeuronViewOptions = {}) {
     this.geom = geom;
-    this.vocab = { ...DEFAULT_VOCAB, ...(opts.vocab || {}) };
+    this.vocab = { ...defaultVocab(), ...(opts.vocab || {}) };
     const wMax = opts.wMax ?? 6;
     this.o = {
       wMax, levelMin: opts.levelMin ?? -1.5, levelMax: opts.levelMax ?? 7, pulseMax: opts.pulseMax ?? 0.1, celebrateMax: opts.celebrateMax ?? 0.5,

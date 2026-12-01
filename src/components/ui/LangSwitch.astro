@@ -1,0 +1,26 @@
+---
+import { LOCALES, LOCALE_NAMES, localePath, toLocale } from '../../i18n/core';
+import { layoutText } from '../../i18n/layout';
+
+const locale = toLocale(Astro.currentLocale);
+const T = layoutText(locale);
+---
+<details class="lang" id="lang">
+  <summary aria-label={`${T.language}: ${LOCALE_NAMES[locale]}`} title={T.language}>{locale.toUpperCase()}</summary>
+  <ul>
+    {LOCALES.map((l) => (
+      <li><a href={localePath(l, import.meta.env.BASE_URL)} data-lang={l} lang={l} hreflang={l} aria-current={l === locale ? 'true' : undefined}>{LOCALE_NAMES[l]}</a></li>
+    ))}
+  </ul>
+</details>
+
+<script>
+  /* al cambiar de idioma se sigue en la misma pantalla */
+  const box = document.getElementById('lang') as HTMLDetailsElement | null;
+  box?.addEventListener('click', (e) => {
+    const a = (e.target as HTMLElement).closest('a[data-lang]') as HTMLAnchorElement | null;
+    if (a && location.hash) a.hash = location.hash;
+  });
+  document.addEventListener('click', (e) => { if (box?.open && !box.contains(e.target as Node)) box.open = false; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && box?.open) box.open = false; });
+</script>

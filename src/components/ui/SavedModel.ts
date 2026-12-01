@@ -1,3 +1,4 @@
+import { sharedText } from '../../i18n/shared';
 import { MAX_SLOTS, SaveList, SavedStore, encode, sizeKB, stringify } from '../../viz/savedModel';
 import { Panel, bindCopy } from './Panel';
 
@@ -27,7 +28,7 @@ export const els = (p: string): SavedEls => {
   return { btn: $('sbtn'), panel: $('spanel'), wrap: $('code'), copy: $('scopy'), stat: $('sstat'), save: $('ssave'), down: $('sdown'), load: $('sload'), file: $<HTMLInputElement>('sfile'), view: $('sview'), text: $('stext'), pre: $('spre'), list: $('slist') };
 };
 
-const NO_STORAGE = 'Este navegador no deja guardar: todo funciona igual, pero al recargar se empieza de cero. «Descargar» sí funciona.';
+const msg = () => sharedText().saved;
 /** Un archivo más grande que esto no es de esta pantalla (lo guardado pesa unos KB). */
 export const MAX_FILE = 1_000_000;
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
@@ -75,45 +76,45 @@ export class SavedModel {
   private refreshView(): void {
     const e = this.o.els, v = this.viewing;
     e.view.setAttribute('aria-expanded', v && v.id === null ? 'true' : 'false');
-    e.view.textContent = v && v.id === null ? 'Ocultar el texto' : 'Ver en texto';
+    e.view.textContent = v && v.id === null ? msg().hide : msg().view;
     e.text.hidden = !v;
     if (v) e.pre.textContent = this.shown();
   }
   renderList(): void {
-    const l = this.slots.list();
+    const l = this.slots.list(), T = msg();
     this.o.els.list.innerHTML = l.length
       ? l.map((s) => '<li class="sslot"><span class="sname">' + esc(s.name) + '</span><span class="sbtns">'
-        + '<button type="button" class="slink" data-act="load" data-id="' + esc(s.id) + '">Cargar</button>'
-        + '<button type="button" class="slink" data-act="view" data-id="' + esc(s.id) + '">Ver en texto</button>'
-        + '<button type="button" class="slink sdel" data-act="del" data-id="' + esc(s.id) + '">Borrar</button></span></li>').join('')
-      : '<li class="sempty">Aún no hay guardados con nombre (caben ' + MAX_SLOTS + ').</li>';
+        + '<button type="button" class="slink" data-act="load" data-id="' + esc(s.id) + '">' + esc(T.load) + '</button>'
+        + '<button type="button" class="slink" data-act="view" data-id="' + esc(s.id) + '">' + esc(T.view) + '</button>'
+        + '<button type="button" class="slink sdel" data-act="del" data-id="' + esc(s.id) + '">' + esc(T.del) + '</button></span></li>').join('')
+      : '<li class="sempty">' + esc(T.none(MAX_SLOTS)) + '</li>';
   }
   /** Guarda en el navegador lo de ahora, en una línea. `throttleMs`: si hace menos que eso que guardó, no lo hace. Devuelve si escribió. */
   save(throttleMs = 0): boolean {
-    if (this.o.held?.()) { this.say('Mientras ves «Míralo solo» no se guarda: lo que ya tenías guardado sigue intacto.'); return false; }
+    if (this.o.held?.()) { this.say(msg().held); return false; }
     const now = Date.now();
     if (throttleMs && now - this.lastSave < throttleMs) return false;
     this.lastSave = now;
-    const text = this.text(false);
-    const ok = this.o.store.write(text);
-    if (ok) { this.lastText = text; this.say('Guardado en este navegador · ' + sizeKB(text)); }
-    else this.say(NO_STORAGE);
+    const data = this.text(false);
+    const ok = this.o.store.write(data);
+    if (ok) { this.lastText = data; this.say(msg().stored(sizeKB(data))); }
+    else this.say(msg().noStorage);
     if (this.viewing && this.viewing.id === null && this.o.els.panel.classList.contains('open')) this.refreshView();
     return ok;
   }
   /** «Guardar este momento»: un guardado con nombre automático. */
   saveSlot(now: Date = new Date()): boolean {
     const name = this.o.slotName(now), r = this.slots.add(name, this.text(false), now);
-    if (r.ok) this.say('Guardado «' + name + '»');
-    else this.say(r.why === 'full' ? 'Ya hay ' + this.slots.max + ' guardados (el máximo): borra uno para guardar otro.' : NO_STORAGE);
+    if (r.ok) this.say(msg().slotSaved(name));
+    else this.say(r.why === 'full' ? msg().full(this.slots.max) : msg().noStorage);
     this.renderList();
     return r.ok;
   }
   loadSlot(id: string): LoadResult {
     const s = this.slots.get(id);
-    const r: LoadResult = s ? this.o.load(s.text) : { ok: false, reason: 'ese guardado ya no está' };
-    if (r.ok) { this.save(); this.say('Cargado «' + (s as { name: string }).name + '»: ' + r.message); }
-    else this.say('No se pudo cargar (' + r.reason + '). Todo sigue como estaba.');
+    const r: LoadResult = s ? this.o.load(s.text) : { ok: false, reason: msg().gone };
+    if (r.ok) { this.save(); this.say(msg().loaded((s as { name: string }).name, r.message)); }
+    else this.say(msg().loadFailed(r.reason));
     return r;
   }
   viewSlot(id: string): void { this.viewing = { id }; this.refreshView(); }
@@ -121,23 +122,23 @@ export class SavedModel {
     const s = this.slots.get(id);
     if (!s) { this.renderList(); return false; }
     const ask = this.o.confirm ?? ((t: string) => (typeof window !== 'undefined' ? window.confirm(t) : false));
-    if (!ask('¿Borrar «' + s.name + '»? No se puede deshacer.')) return false;
+    if (!ask(msg().confirmDelete(s.name))) return false;
     const ok = this.slots.remove(id);
     if (this.viewing?.id === id) this.viewing = null;
-    this.say(ok ? 'Borrado «' + s.name + '».' : NO_STORAGE);
+    this.say(ok ? msg().deleted(s.name) : msg().noStorage);
     this.renderList(); this.refreshView();
     return ok;
   }
   /** Al abrir la página: recupera lo guardado. `'none'` si no había nada. */
   restore(): LoadResult | 'none' {
-    const text = this.o.store.read();
-    if (text === null) { this.say(this.o.store.available() ? 'Todavía no hay nada guardado: se guarda solo al aprender.' : NO_STORAGE); return 'none'; }
-    const r = this.o.load(text);
-    this.say(r.ok ? 'Recuperado de este navegador: ' + r.message : 'Lo que había guardado no se pudo usar (' + r.reason + '): se empieza con una red nueva.');
+    const data = this.o.store.read();
+    if (data === null) { this.say(this.o.store.available() ? msg().nothingYet : msg().noStorage); return 'none'; }
+    const r = this.o.load(data);
+    this.say(r.ok ? msg().restored(r.message) : msg().restoreFailed(r.reason));
     return r;
   }
   /** «Empezar de cero»: borra lo guardado de ahora (los guardados con nombre se quedan: son tuyos). */
-  clear(): void { const had = this.o.store.read() !== null; this.o.store.remove(); this.lastText = ''; this.say(had ? 'Borrado lo guardado de ahora. Tus guardados con nombre siguen ahí.' : 'Todavía no hay nada guardado: se guarda solo al aprender.'); if (this.viewing && this.viewing.id === null) this.refreshView(); }
+  clear(): void { const had = this.o.store.read() !== null; this.o.store.remove(); this.lastText = ''; this.say(had ? msg().cleared : msg().nothingYet); if (this.viewing && this.viewing.id === null) this.refreshView(); }
   /** Descarga el archivo (un `Blob` y un enlace temporal). Devuelve la dirección del blob (para comprobarlo). */
   download(): string {
     const url = URL.createObjectURL(new Blob([this.text()], { type: 'application/json' }));
@@ -145,16 +146,16 @@ export class SavedModel {
     a.href = url; a.download = this.o.fileName(); a.rel = 'noopener';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
-    this.say('Descargado: ' + this.o.fileName());
+    this.say(msg().downloaded(this.o.fileName()));
     return url;
   }
   /** Carga un archivo descargado: la pantalla lo valida; si no sirve, lo dice y no cambia nada. */
   async importFile(f: { size: number; name: string; text(): Promise<string> }): Promise<LoadResult> {
     let r: LoadResult;
-    if (f.size > MAX_FILE) r = { ok: false, reason: 'el archivo es demasiado grande para ser de esta pantalla' };
-    else { try { r = this.o.load(await f.text()); } catch { r = { ok: false, reason: 'no se pudo leer el archivo' }; } }
-    if (r.ok) { this.save(); this.say('Cargado «' + f.name + '»: ' + r.message); }
-    else this.say('No se pudo usar «' + f.name + '» (' + r.reason + '). Todo sigue como estaba.');
+    if (f.size > MAX_FILE) r = { ok: false, reason: msg().tooBig };
+    else { try { r = this.o.load(await f.text()); } catch { r = { ok: false, reason: msg().unreadable }; } }
+    if (r.ok) { this.save(); this.say(msg().loaded(f.name, r.message)); }
+    else this.say(msg().fileFailed(f.name, r.reason));
     return r;
   }
 }

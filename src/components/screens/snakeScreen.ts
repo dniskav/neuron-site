@@ -8,7 +8,7 @@
  * una tanda de partidas deprisa (trabajo repartido en fotogramas: la página no se congela) y «Míralo solo».
  */
 import {
-  BRAIN_SCALE, HELP_RGB, PLATEAU, LEVELS, MOVES, SIZE, WARM, Session, evaluate, fateOf, inCount, randomScore, ruleHelpScore, ruleScore, trappedShare,
+  BRAIN_SCALE, HELP_RGB, PLATEAU, SIZE, WARM, Session, evaluate, fateOf, inCount, levels, randomScore, ruleHelpScore, ruleScore, trappedShare,
   type Decision, type GameResult, type StepInfo, type Vision,
 } from '../../data/snake';
 import { WINDOW, buildScript, num, runAuto, type AutoApi, type AutoCtx } from '../../data/snakeAuto';
@@ -20,7 +20,10 @@ import { FLAT_MESSAGE, mountLearningCurve } from '../ui/LearningCurve';
 import { plateau, type Plateau } from '../../viz/learningCurve';
 import { reducedMotion } from '../../viz/core/motion';
 import { inputsOutputsLayout, type NetworkLayout } from '../../viz/geometry';
-import { BrainMeter, fmtCount } from '../../viz/BrainMeter';
+import { BrainMeter } from '../../viz/BrainMeter';
+import { currentLocale, fmtDec, fmtInt, fmtPct } from '../../i18n/core';
+import { sharedText } from '../../i18n/shared';
+import { snakeUiText } from '../../i18n/snake';
 import { NetworkView } from '../../viz/NetworkView';
 import type { NeuronViewOptions } from '../../viz/NeuronView';
 import type { NeuronDelta } from '../../viz/observe';
@@ -48,8 +51,6 @@ const HELP_HUE: [number, number, number] = HELP_RGB.split(',').map(Number) as [n
 const IN_HUES: [number, number, number][] = [[255, 138, 120], [255, 138, 120], [255, 138, 120], [126, 224, 164], [126, 224, 164], [126, 224, 164], [126, 224, 164], HELP_HUE, HELP_HUE, HELP_HUE];
 const OUT_HUES = ['110,214,196', '200,150,255', '255,200,130'];
 const OUT_ARROW = ['←', '↑', '→'];
-/** Entradas con nombre corto en el dibujo (los largos están en el código y en el panel del cerebro). */
-const IN_SHORT = ['peligro izq.', 'peligro delante', 'peligro der.', 'comida delante', 'comida detrás', 'comida izq.', 'comida der.', '✍ cabe izq.', '✍ cabe recto', '✍ cabe der.'];
 /** Una tanda deprisa: cuántas partidas como máximo por fotograma (para que se vea crecer la tira) y cuánto trabajo por fotograma (ms). */
 const GAMES_PER_FRAME = 2, BUDGET_MS = 9;
 /** Cuánto cambio medio de un peso cuenta como «máximo» al pulsar la corrección de una neurona (ver `NeuronView.learn`). */
@@ -65,6 +66,7 @@ const viewOptions = (_l: number, n: number): NeuronViewOptions => ({ wMax: 2, le
 
 export function startSnake(): void {
   const reduced = reducedMotion();
+  const locale = currentLocale(), T = snakeUiText(locale), LEVELS = levels(locale);
   const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
   const bcv = $<HTMLCanvasElement>('snboard'), ncv = $<HTMLCanvasElement>('snnet'), mcv = $<HTMLCanvasElement>('snmeter'), ccv = $<HTMLCanvasElement>('sncurve'), sec = $('snake');
   const goBtn = $<HTMLButtonElement>('sngo'), b10 = $<HTMLButtonElement>('sn10'), b100 = $<HTMLButtonElement>('sn100'), resetBtn = $('snreset');
@@ -107,7 +109,7 @@ export function startSnake(): void {
     if (n !== shownNow) { shownNow = n; nowEl.textContent = n; }
     if (b !== shownBest) { shownBest = b; bestEl.textContent = b; }
     /* «Encerrada»: de las últimas 20 partidas que acabaron mal, cuántas murieron sin sitio (solo con datos suficientes) */
-    const t = session.games >= 10 ? trappedShare(session.results, WINDOW) : null, e = t === null ? '' : Math.round(t * 100) + ' %';
+    const t = session.games >= 10 ? trappedShare(session.results, WINDOW) : null, e = t === null ? '' : fmtPct(Math.round(t * 100), locale);
     if (e !== shownEnc) { shownEnc = e; encEl.hidden = t === null; encVal.textContent = e || '–'; }
   }
   function flashRecord(): void { recEl.hidden = false; clearTimeout(recTimer); recTimer = window.setTimeout(() => { recEl.hidden = true; }, 2500); }
@@ -126,10 +128,10 @@ export function startSnake(): void {
       const r = loadSnake(text);
       if (!r.ok) return r;
       install(r.session, r.brain, r.seed);
-      return { ok: true, message: r.session.games + (r.session.games === 1 ? ' partida' : ' partidas') + ', récord ' + r.session.best + ', ' + fmtCount(r.brain.steps) + ' ajustes · ' + (r.session.vision === 'ayuda' ? 'con ayuda' : 'sus ojos') };
+      return { ok: true, message: T.loaded(r.session.games, r.session.best, fmtInt(r.brain.steps, locale), r.session.vision === 'ayuda') };
     },
-    fileName: () => 'serpiente-neuron-' + (session.vision === 'ayuda' ? 'con-ayuda-' : '') + session.games + '-partidas.json',
-    slotName: (d) => (session.vision === 'ayuda' ? 'Con ayuda · ' : 'Sus ojos · ') + 'Partida ' + session.games + ' · récord ' + session.best + ' · ' + String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'),
+    fileName: () => T.fileName(session.games, session.vision === 'ayuda'),
+    slotName: (d) => { const p2 = (n: number): string => String(n).padStart(2, '0'); return T.slotName(session.games, session.best, session.vision === 'ayuda', p2(d.getDate()), p2(d.getMonth() + 1), p2(d.getHours()), p2(d.getMinutes())); },
     held: () => auto.running,
   });
   code.panel.exclusive(brain.panel, saved.panel); brain.panel.exclusive(code.panel, saved.panel); saved.panel.exclusive(code.panel, brain.panel);
@@ -147,17 +149,17 @@ export function startSnake(): void {
     return plVal;
   };
   const flatNow = (): boolean => !!plateauNow()?.flat;
-  const flatText = (): string => FLAT_MESSAGE + (vision === 'ojos' ? ' Prueba «con ayuda».' : '');
+  const flatText = (): string => FLAT_MESSAGE + (vision === 'ojos' ? ' ' + T.tryHelp : '');
   /** La primera vez que la curva se aplana, se dice (lectores de pantalla); si vuelve a mejorar y se aplana otra vez, se dice otra vez. */
   let flatSaid = false;
-  const announceFlat = (): void => { const f = flatNow(); if (f && !flatSaid) say(flatText() + ' Sigue ajustándose, pero ya no mejora.'); flatSaid = f; };
-  const curveAria = (): string => 'Curva de aprendizaje: comidas por partida (media de ' + WINDOW + ') en las ' + session.curve.total + ' partidas de esta red'
-    + (flatNow() ? '. ' + flatText() + ' Sigue ajustándose, pero ya no mejora.' : '.');
+  const announceFlat = (): void => { const f = flatNow(); if (f && !flatSaid) say(flatText() + ' ' + T.stillAdjusting); flatSaid = f; };
+  const curveAria = (): string => T.curveAria(WINDOW, session.curve.total)
+    + (flatNow() ? '. ' + flatText() + ' ' + T.stillAdjusting : '.');
   const meanText = (): string => {
-    if (flatNow()) return 'sigue ajustándose, pero ya no mejora';
+    if (flatNow()) return T.stillShort;
     const n = Math.min(WINDOW, session.games);
-    if (!n) return 'aún sin partidas';
-    return n === 1 ? 'comidas en la primera partida: ' + num(session.meanLast(1), 0) : 'comidas: media de las ' + (n < WINDOW ? '' : 'últimas ') + n + (n < WINDOW ? ' partidas' : '') + ' = ' + num(session.meanLast(WINDOW));
+    if (!n) return T.noGames;
+    return n === 1 ? T.firstGame(num(session.meanLast(1), 0)) : (n < WINDOW ? T.meanFew : T.meanLast)(n, num(session.meanLast(WINDOW)));
   };
   function paintButtons(): void {
     const dis = busy() && !auto.running;
@@ -171,10 +173,8 @@ export function startSnake(): void {
     const L = LEVELS[vision];
     titleEl.textContent = L.title; subEl.textContent = L.sub;
     $('snvhojos').hidden = vision !== 'ojos'; $('snvhayuda').hidden = vision !== 'ayuda';
-    ncv.setAttribute('aria-label', vision === 'ayuda'
-      ? 'La red real: mira diez cosas. Siete son sus ojos (peligro a la izquierda, delante y a la derecha, y dónde está la comida) y tres, marcadas con una mano, las calcula una persona con código: si cabe la serpiente si gira a la izquierda, sigue recto o gira a la derecha. Tiene tres neuronas, una por jugada, que dicen cuánto vale cada una. Al aprender, las conexiones cambian de grosor.'
-      : 'La red real: mira siete cosas (peligro a la izquierda, delante y a la derecha, y dónde está la comida) y tiene tres neuronas, una por jugada, que dicen cuánto vale cada una. Al aprender, después de jugar llega la corrección y las conexiones cambian de grosor.');
-    legEl.textContent = (vision === 'ayuda' ? L.note + ' · ' : '') + 'Más grueso = cuenta más · cortado = resta. Cada neurona dice cuánto vale una jugada; la serpiente elige la que más vale, o a veces tira un dado.';
+    ncv.setAttribute('aria-label', T.netAria[vision]);
+    legEl.textContent = (vision === 'ayuda' ? L.note + ' · ' : '') + T.legend;
   }
   function updateCode(force = false): void {
     const now = performance.now();
@@ -183,29 +183,29 @@ export function startSnake(): void {
   }
   /** Cómo murió, con las mismas palabras que la investigación: «se encerró» (ya no le quedaba sitio), «chocó» (tenía una salida) o «dio vueltas». */
   const how = (r: GameResult): string => {
-    const f = fateOf(r), what = r.death === 'pared' ? 'con la pared' : 'con su cola';
-    return (f === 'encerró' ? 'Se encerró y chocó ' + what : f === 'chocó' ? 'Chocó ' + what + ' (tenía salida)' : f === 'vueltas' ? 'Dio vueltas sin comer' : 'Acabó')
-      + ' · ' + (r.food === 1 ? '1 comida' : r.food + ' comidas');
+    const f = fateOf(r), what = r.death === 'pared' ? T.wall : T.tail;
+    return (f === 'encerró' ? T.howTrapped(what) : f === 'chocó' ? T.howCrashed(what) : f === 'vueltas' ? T.howLoops : T.howEnded)
+      + ' · ' + T.eats(r.food);
   };
   function idleStatus(): string {
-    if (!session.games) return (vision === 'ayuda' ? 'Red nueva, con ayuda' : 'Red nueva') + ' · pulsa «Una partida»';
+    if (!session.games) return (vision === 'ayuda' ? T.newNetHelp : T.newNet) + T.pressOne;
     const r = session.results[session.results.length - 1];
-    return flatNow() ? flatText() : 'Partida ' + session.games + ': ' + how(r).toLowerCase().replace(/^./, (c) => c.toUpperCase());
+    return flatNow() ? flatText() : T.gameLine(session.games, how(r).toLowerCase().replace(/^./, (c) => c.toUpperCase()));
   }
   function paintBars(dec: Decision | null): void {
     if (!dec) { bars.paint({ values: null }); return; }
     const same = dec.move === dec.best;
     bars.paint({
       values: dec.values, chosen: dec.move, best: dec.best, random: dec.explored,
-      note: dec.explored ? (same ? 'Tiró el dado y salió la que más valía' : 'Probó al azar: no era la que más valía') : 'Elige la que más vale',
+      note: dec.explored ? (same ? T.rolledBest : T.rolledOther) : T.choosesBest,
     });
   }
   /** Con el tablero parado, la red dice lo que haría ahora (sin dado): lo que se ve en las barras y en la red es lo del tablero que se ve. */
   function showIdle(): void {
     if (!session.games) return;
-    lastDec = session.peek(); bars.paint({ values: lastDec.values, best: lastDec.best, note: 'Así lo vería ahora' });
+    lastDec = session.peek(); bars.paint({ values: lastDec.values, best: lastDec.best, note: T.wouldSee });
   }
-  const moveWords = (dec: Decision): string => 'ir ' + MOVES[dec.move];
+  const moveWords = (dec: Decision): string => T.goMove[dec.move];
 
   // ---------- director ----------
   function cancelRun(): void {
@@ -237,12 +237,10 @@ export function startSnake(): void {
     eyesMean = v === 'ayuda' && session.games >= WINDOW ? session.meanLast(WINDOW) : null;
     eyesSkill = v === 'ayuda' && session.games >= 50 ? evaluate(session.net, 40, 5, 'ojos') : null;
     fresh(v);
-    setStatus((v === 'ayuda' ? 'Red nueva, con ayuda' : 'Red nueva, con sus ojos') + ' · pulsa «Una partida»');
-    say(v === 'ayuda'
-      ? 'Nivel 2: ahora la red recibe tres números más, que calcula una persona con código: cuánto sitio le queda si gira a la izquierda, sigue recto o gira a la derecha. Red nueva y vacía.'
-      : 'Nivel 1: la red vuelve a mirar solo con sus ojos. Red nueva y vacía.');
+    setStatus((v === 'ayuda' ? T.newNetHelp : T.newNetEyes) + T.pressOne);
+    say(v === 'ayuda' ? T.levelHelpSay : T.levelEyesSay);
   }
-  function reset(): void { fresh(); saved.clear(); setStatus('Red nueva, sin saber nada · pulsa «Una partida»'); say('Empiezas de cero: una red nueva, sin recuerdos y sin partidas.'); }
+  function reset(): void { fresh(); saved.clear(); setStatus(T.resetStatus); say(T.resetSay); }
 
   /** Una partida despacio, o `n` partidas deprisa. */
   function launch(n: number, slow: boolean): void {
@@ -253,10 +251,10 @@ export function startSnake(): void {
     if (slow) {
       mode = 'game'; queue = { left: 1, done: 0 }; look = null; wait = 0;
       if (reduced) { playWhole(); return; }
-      setStatus('Empieza una partida…');
+      setStatus(T.starting);
     } else {
       mode = 'batch'; queue = { left: n, done: 0 };
-      setStatus('Entrenando… 0/' + n + ' partidas');
+      setStatus(T.training(0, n));
       if (reduced) { pumping = true; pump(); }
     }
     paintButtons();
@@ -285,7 +283,7 @@ export function startSnake(): void {
     lastDec = dec;
     if (look.net) nv.respond(dec.ve);
     code.mode('exam'); updateCode();
-    setStatus(session.game.steps < 8 ? (vision === 'ayuda' ? 'Mira a su alrededor: peligros, comida y cuánto sitio le queda…' : 'Mira a su alrededor: peligros y comida…') : 'Jugando… partida ' + (session.games + 1) + ' · ' + session.game.eaten + ' comidas');
+    setStatus(session.game.steps < 8 ? (vision === 'ayuda' ? T.looksHelp : T.looksEyes) : T.playing(session.games + 1, session.game.eaten));
   }
   /** La jugada se hace: el juego da el premio y la red aprende de lo que pasó. */
   function doMove(l: Look): void {
@@ -296,14 +294,14 @@ export function startSnake(): void {
     paintScore();
     const [nhx, nhy] = session.game.body[0];
     if (info.ate) { pops.push({ x: nhx, y: nhy, text: '+1', rgb: GREEN, t: 0 }); bursts.push({ x: nhx, y: nhy, t: 0 }); }
-    if (info.done && !info.ate) { dead = { x: hx, y: hy, t: 0 }; pops.push({ x: hx, y: hy, text: info.death === 'vueltas' ? '−0,5' : '−1', rgb: RED, t: 0 }); }
+    if (info.done && !info.ate) { dead = { x: hx, y: hy, t: 0 }; pops.push({ x: hx, y: hy, text: info.death === 'vueltas' ? '−' + fmtDec(0.5, 1, locale) : '−1', rgb: RED, t: 0 }); }
     if (info.trains > 0 && l.net) pulse();
     look = null; wait = 0;
     if (info.gameOver) { code.mode('learn'); finishGame(session.results[session.results.length - 1], false); } else { code.mode('learn'); updateCode(); }
   }
   function finishGame(res: GameResult, instant: boolean): void {
     updateCode(true); saved.save();
-    setStatus(how(res) + (session.memory.length < WARM ? ' · lo guarda (aún tiene pocos recuerdos para repasar)' : ' · lo guarda y lo repasa'));
+    setStatus(how(res) + (session.memory.length < WARM ? T.fewMemories : T.reviews));
     say(how(res) + '. ' + meanText()); announceFlat();
     if (instant) { mode = 'idle'; queue.left = 0; paintButtons(); redraw(); return; }
     over = { res, t: 0 };
@@ -329,7 +327,7 @@ export function startSnake(): void {
       if (info.gameOver) { queue.left--; queue.done++; games++; }
     }
     if (!reduced) pulse(); else nv.observed.poll();
-    setStatus('Entrenando… ' + queue.done + '/' + (queue.done + queue.left) + ' partidas · come de media ' + num(session.meanLast(WINDOW)));
+    setStatus(T.trainingMean(queue.done, queue.done + queue.left, num(session.meanLast(WINDOW))));
     updateCode(); paintScore(); saved.save(1500);
     if (queue.left <= 0) {
       mode = 'idle'; pumping = false; look = null; showIdle(); updateCode(true); paintButtons(); setStatus(idleStatus()); say(meanText()); announceFlat();
@@ -347,7 +345,7 @@ export function startSnake(): void {
         l.t += dt / (LOOK_T[l.stage] * l.f);
         if (l.t >= 1) {
           l.t = 0;
-          if (l.stage === 'in') { l.stage = 'out'; paintBars(l.dec); setStatus(l.dec.explored ? 'Tira el dado: prueba ' + moveWords(l.dec) + ' al azar' : 'Cree que lo mejor es ' + moveWords(l.dec)); }
+          if (l.stage === 'in') { l.stage = 'out'; paintBars(l.dec); setStatus(l.dec.explored ? T.rollsDie(moveWords(l.dec)) : T.thinksBest(moveWords(l.dec))); }
           else if (l.stage === 'out') l.stage = 'show';
           else doMove(l);
         }
@@ -442,14 +440,14 @@ export function startSnake(): void {
       const v = lastDec ? lastDec.ve[i] : 0, help = i >= 7, on = v === 1 || (help && v > 0), rgb = IN_HUES[i].join(',');
       ctx.fillStyle = 'rgba(' + rgb + ',' + (on ? 1 : 0.62) + ')';
       /* las de ayuda llevan el número (cuánto cabe, de 0 a 1): lo calculó una persona, no la red */
-      ctx.fillText(help && lastDec ? IN_SHORT[i] + ' ' + (v === 0 ? '0' : v === 1 ? '1' : v.toFixed(1).replace('.', ',')) : IN_SHORT[i], x - 14, y);
+      ctx.fillText(help && lastDec ? T.inShort[i] + ' ' + (v === 0 ? '0' : v === 1 ? '1' : fmtDec(v, 1, locale)) : T.inShort[i], x - 14, y);
       if (on) { ctx.beginPath(); ctx.arc(x, y, 4.5, 0, TAU); ctx.fill(); }
     });
     /* la leyenda: lo azul con ✍ lo calcula una persona con código; la red solo aprende a usarlo */
     if (vision === 'ayuda') {
       const ys = lay.inputs.slice(7).map((p) => p[1]), top = ys[0] - 9, bot = ys[ys.length - 1] + 9, ls = first[0].fs(10);
       ctx.strokeStyle = 'rgba(' + HELP_RGB + ',.7)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(10, top); ctx.lineTo(4, top); ctx.lineTo(4, bot); ctx.lineTo(10, bot); ctx.stroke();
-      ctx.font = font(ls); ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(' + HELP_RGB + ',.95)'; ctx.fillText('✍ calculado por una persona', 4, ys[ys.length - 1] + (ys[1] - ys[0]));
+      ctx.font = font(ls); ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(' + HELP_RGB + ',.95)'; ctx.fillText(T.computedByPerson, 4, ys[ys.length - 1] + (ys[1] - ys[0]));
     }
     /* lo que dice cada neurona: cuánto vale su jugada (el número real de la salida) */
     ctx.textAlign = 'left';
@@ -459,8 +457,8 @@ export function startSnake(): void {
       glow(ctx, tx, ty, 12, 'rgba(' + rgb + ',' + (chosen ? 0.5 : 0.22) + ')', 'rgba(' + rgb + ',0)');
       ctx.fillStyle = 'rgba(' + rgb + ',.95)'; ctx.beginPath(); ctx.arc(tx, ty, chosen ? 5.5 : 4, 0, TAU); ctx.fill();
       ctx.font = font(fs); ctx.fillStyle = 'rgba(' + rgb + ',' + (chosen ? 1 : 0.8) + ')';
-      ctx.fillText(OUT_ARROW[k] + ' ' + MOVES[k].replace('a la ', ''), tx + 12, ty - fs * 0.7);
-      ctx.fillStyle = 'rgba(242,239,230,' + (val === null ? 0.35 : 0.95) + ')'; ctx.fillText(val === null ? '?' : (val < 0 ? '−' : '+') + Math.abs(val).toFixed(2), tx + 12, ty + fs * 0.85);
+      ctx.fillText(OUT_ARROW[k] + ' ' + T.shortMoves[k], tx + 12, ty - fs * 0.7);
+      ctx.fillStyle = 'rgba(242,239,230,' + (val === null ? 0.35 : 0.95) + ')'; ctx.fillText(val === null ? '?' : (val < 0 ? '−' : '+') + sharedText(locale).barValue(Math.abs(val)), tx + 12, ty + fs * 0.85);
     });
     ctx.restore();
     ctx.textAlign = 'left';
@@ -475,9 +473,9 @@ export function startSnake(): void {
   const netLoop = createLoop(ncv, { draw(ctx, w, h, dt, t) { nv.update(pause.scale(dt)); drawNet(ctx, w, h, t); } });
   /* la curva de aprendizaje: TODAS las partidas de esta red (`session.curve`), la meseta y las reglas escritas a mano */
   const curveLoop = mountLearningCurve(ccv, {
-    history: () => session.curve, plateau: () => plateauNow(), window: WINDOW, minX: 50, empty: 'aquí irá lo que aprende, partida a partida',
-    refs: () => [{ value: rule, text: 'regla escrita a mano: ' + num(rule, 0), rgb: GOLD, below: vision === 'ayuda' }]
-      .concat(vision === 'ayuda' && ruleHelp !== null ? [{ value: ruleHelp, text: 'regla con ayuda: ' + num(ruleHelp, 0), rgb: HELP_RGB, below: false }] : []),
+    history: () => session.curve, plateau: () => plateauNow(), window: WINDOW, minX: 50, empty: T.curveEmpty,
+    refs: () => [{ value: rule, text: T.ruleRef(num(rule, 0)), rgb: GOLD, below: vision === 'ayuda' }]
+      .concat(vision === 'ayuda' && ruleHelp !== null ? [{ value: ruleHelp, text: T.ruleHelpRef(num(ruleHelp, 0)), rgb: HELP_RGB, below: false }] : []),
     aria: curveAria,
   });
   const meterLoop = mountBrainMeter({
@@ -496,7 +494,7 @@ export function startSnake(): void {
 
   // ---------- «Míralo solo»: el guion (src/data/snakeAuto.ts) llama a las MISMAS funciones que los botones ----------
   const auto = new AutoMode({
-    section: sec, button: $('snauto'), caption: $('sncap'), link: { id: 'juegos', text: '→ Juegos' }, pager, reduced,
+    section: sec, button: $('snauto'), caption: $('sncap'), link: { id: 'juegos', text: T.nextLink }, pager, reduced,
     say, keep: [$('snpause')], paused: () => pause.paused,
     beforeStart: () => cancelRun(),
     onChange: () => paintButtons(),
@@ -512,7 +510,7 @@ export function startSnake(): void {
   };
   function autoApi(h: AutoHandle): AutoApi {
     return {
-      reset: () => { eyesMean = null; eyesSkill = null; fresh('ojos'); say('Vuelves a empezar: una red nueva, sin ninguna partida.'); },
+      reset: () => { eyesMean = null; eyesSkill = null; fresh('ojos'); say(T.autoResetSay); },
       setVision: (v) => setVision(v),
       watch: async () => { launch(1, true); await h.until(() => !busy()); },
       train: async (n) => { launch(n, false); await h.until(() => !busy()); },
@@ -525,8 +523,8 @@ export function startSnake(): void {
   /* Al entrar: si hay algo guardado, la serpiente sigue donde estaba (y se dice); si está roto o es de otra versión, red nueva (y se dice). */
   const boot = saved.restore();
   if (boot !== 'none') {
-    if (boot.ok) setStatus('Sigo donde lo dejé: ' + boot.message + ' · pulsa «Una partida»');
-    else setStatus('Lo guardado no se pudo usar (' + boot.reason + '): empiezo con una red nueva');
+    if (boot.ok) setStatus(T.bootOk(boot.message));
+    else setStatus(T.bootBad(boot.reason));
   }
   const leave = (): void => { if (session.steps > 0) saved.save(); };
   addEventListener('pagehide', leave);

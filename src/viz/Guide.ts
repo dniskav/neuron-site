@@ -1,3 +1,4 @@
+import { sharedText } from '../i18n/shared';
 import { reducedMotion } from './core/motion';
 
 /**
@@ -41,44 +42,47 @@ function branchRect(): Box {
   return { l: p.x - d / 2, t: p.y - d / 2, w: d, h: d, rad: '50%' };
 }
 
+/* La guía solo corre en el navegador (el <script> de Base): `<html lang>` ya está puesto. */
+const T = sharedText().guide;
+
 /** Secuencias por pantalla, en el orden en que se enseñan. */
 export const SEQ: Record<string, Step[]> = {
   neurona: [
-    { el: '#neuron', ev: 'pointerdown', rect: branchRect, side: 'below', text: 'Toca una rama y mira qué pasa', done: hit('#neuron') },
+    { el: '#neuron', ev: 'pointerdown', rect: branchRect, side: 'below', text: T.neurona.tap, done: hit('#neuron') },
   ],
   ensenale: [
-    { el: '#e0', text: 'Pruébala sin enseñarle nada', done: hit('#e0') },
-    { el: '#slist .set:first-child', text: 'Ahora enséñale con pocos ejemplos', done: hit('#slist .set:first-child') },
-    { el: '#slist .set:last-child', text: 'Y ahora con muchos más', done: hit('#slist .set:last-child') },
-    { el: '#bbtn', side: 'above', text: 'Mira lo que aprendió', done: hit('#bbtn') },
-    { el: '#cbtn', side: 'above', text: 'Este es el código de verdad', done: hit('#cbtn') },
-    { el: '#pickc', text: 'Prueba un color tuyo', done: hit('#pickc, #pq button, #ppop button') },
+    { el: '#e0', text: T.ensenale.untrained, done: hit('#e0') },
+    { el: '#slist .set:first-child', text: T.ensenale.few, done: hit('#slist .set:first-child') },
+    { el: '#slist .set:last-child', text: T.ensenale.many, done: hit('#slist .set:last-child') },
+    { el: '#bbtn', side: 'above', text: T.ensenale.brain, done: hit('#bbtn') },
+    { el: '#cbtn', side: 'above', text: T.ensenale.code, done: hit('#cbtn') },
+    { el: '#pickc', text: T.ensenale.pick, done: hit('#pickc, #pq button, #ppop button') },
   ],
   equipo: [
-    { el: '#qgo', text: 'Una sola neurona se atasca: míralo', skip: () => teamSize() !== 1, done: hit('#qgo', () => teamSize() === 1) },
-    { el: '#qplus', side: 'above', text: 'Súmale otra neurona', done: hit('#qplus') },
-    { el: '#qgo', text: 'Enséñale otra vez', done: hit('#qgo', () => teamSize() > 1) },
-    { el: '#qbbtn', side: 'above', text: 'Mira en qué se especializó cada una', done: hit('#qbbtn') },
-    { el: '#qpickc', text: 'Prueba un color tuyo', done: hit('#qpickc, #qpq button, #qppop button') },
+    { el: '#qgo', text: T.equipo.alone, skip: () => teamSize() !== 1, done: hit('#qgo', () => teamSize() === 1) },
+    { el: '#qplus', side: 'above', text: T.equipo.add, done: hit('#qplus') },
+    { el: '#qgo', text: T.equipo.again, done: hit('#qgo', () => teamSize() > 1) },
+    { el: '#qbbtn', side: 'above', text: T.equipo.brain, done: hit('#qbbtn') },
+    { el: '#qpickc', text: T.equipo.pick, done: hit('#qpickc, #qpq button, #qppop button') },
   ],
   paleta: [
-    { el: '#pago', text: 'Lanza una bola y mira dónde cree la neurona que caerá', done: hit('#pago') },
-    { el: '#pa10', text: 'Lanza varias: cada caída le enseña algo', done: hit('#pa10, #pa100') },
-    { el: '#pawalls', text: 'Ahora ponle paredes: la bola rebota', done: hit('#pawalls') },
-    { el: '#pateam', text: 'Como en Equipo, una sola no puede con los rebotes: pruébalo con un equipo', skip: () => $('#paleta')?.dataset.kind === 'equipo', done: hit('#pateam') },
-    { el: '#pa100', text: 'Y ahora lanza muchas bolas', done: hit('#pa100') },
-    { el: '#pacurve', text: 'Apaga la curva del equipo: con paredes ya no puede con los rebotes', skip: () => { const p = $('#paleta'); return p?.dataset.kind !== 'equipo' || $('#pacurve')?.getAttribute('aria-pressed') !== 'true'; }, done: hit('#pacurve') },
-    { el: '#pacurve', text: 'Y vuelve a encenderla', skip: () => $('#paleta')?.dataset.kind !== 'equipo' || $('#pacurve')?.getAttribute('aria-pressed') === 'true', done: hit('#pacurve') },
-    { el: '#pacont', text: 'Prueba el juego continuo: la paleta devuelve la bola y no se para', done: hit('#pacont') },
-    { el: '#pablock', text: 'Pon un bloque: la red no lo ve, pero vuelve a mirar cuando la bola rebota', done: hit('#pablock') },
-    { el: '#pabbtn', side: 'above', text: 'Mira lo que aprendió', done: hit('#pabbtn') },
+    { el: '#pago', text: T.paleta.throwOne, done: hit('#pago') },
+    { el: '#pa10', text: T.paleta.throwMany, done: hit('#pa10, #pa100') },
+    { el: '#pawalls', text: T.paleta.walls, done: hit('#pawalls') },
+    { el: '#pateam', text: T.paleta.team, skip: () => $('#paleta')?.dataset.kind === 'equipo', done: hit('#pateam') },
+    { el: '#pa100', text: T.paleta.lots, done: hit('#pa100') },
+    { el: '#pacurve', text: T.paleta.curveOff, skip: () => { const p = $('#paleta'); return p?.dataset.kind !== 'equipo' || $('#pacurve')?.getAttribute('aria-pressed') !== 'true'; }, done: hit('#pacurve') },
+    { el: '#pacurve', text: T.paleta.curveOn, skip: () => $('#paleta')?.dataset.kind !== 'equipo' || $('#pacurve')?.getAttribute('aria-pressed') === 'true', done: hit('#pacurve') },
+    { el: '#pacont', text: T.paleta.continuous, done: hit('#pacont') },
+    { el: '#pablock', text: T.paleta.block, done: hit('#pablock') },
+    { el: '#pabbtn', side: 'above', text: T.paleta.brain, done: hit('#pabbtn') },
   ],
   colores: [
-    { el: '#ngo', text: 'Enséñale: ahora solo conoce tres nombres', skip: () => numIn('#nncount') !== 3, done: hit('#ngo', () => numIn('#nncount') === 3) },
-    { el: '#nname', side: 'above', text: 'Le ha llegado un color sin nombre: dale una palabra', skip: () => !canGrowName() || $('#colores')?.dataset.arrived !== '1', done: hit('#nname') },
-    { el: '#ngo', text: 'Enséñale otra vez, con el nombre nuevo', skip: () => numIn('#nncount') <= 3, done: hit('#ngo', () => numIn('#nncount') > 3) },
-    { el: '#nbbtn', side: 'above', text: 'Mira con qué colores se enciende cada neurona', done: hit('#nbbtn') },
-    { el: '#npickc', text: 'Prueba un color tuyo', done: hit('#npickc, #npq button, #nppop button') },
+    { el: '#ngo', text: T.colores.teach, skip: () => numIn('#nncount') !== 3, done: hit('#ngo', () => numIn('#nncount') === 3) },
+    { el: '#nname', side: 'above', text: T.colores.name, skip: () => !canGrowName() || $('#colores')?.dataset.arrived !== '1', done: hit('#nname') },
+    { el: '#ngo', text: T.colores.again, skip: () => numIn('#nncount') <= 3, done: hit('#ngo', () => numIn('#nncount') > 3) },
+    { el: '#nbbtn', side: 'above', text: T.colores.brain, done: hit('#nbbtn') },
+    { el: '#npickc', text: T.colores.pick, done: hit('#npickc, #npq button, #nppop button') },
   ],
 };
 

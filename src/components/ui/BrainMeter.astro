@@ -4,7 +4,11 @@
  * aciertos de la red entera (`caption` de `mountBrainMeter`). Con `bare`, solo el lienzo con `class` propia y sin texto
  * (la pantalla pone el % en otro sitio).
  */
+import { toLocale } from '../../i18n/core';
+import { sharedText } from '../../i18n/shared';
 interface Props { id: string; label: string; bare?: boolean; class?: string }
 const { id, label, bare = false, class: cls } = Astro.props as Props;
+const locale = toLocale(Astro.currentLocale);
+const T = sharedText(locale).meter;
 ---
-{bare ? <canvas class={cls} id={id} role="img" aria-label={label}></canvas> : <><div class="meter"><canvas id={id} role="img" aria-label={label}></canvas></div><p class="mcap" id={id + 'cap'}>aún sin examen</p></>}
+{bare ? <canvas class={cls} id={id} role="img" aria-label={label}></canvas> : <><div class="meter"><canvas id={id} role="img" aria-label={label}></canvas></div><p class="mcap" id={id + 'cap'}>{T.noExam}</p></>}

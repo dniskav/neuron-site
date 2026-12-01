@@ -4,9 +4,10 @@
  * Y el panel del cerebro: los 24 números aprendidos. Cada línea corresponde a una línea de `Session` (src/data/snake.ts).
  */
 import { NetworkN, linear } from '@dniskav/neuron';
-import { fmtCount } from '../viz/BrainMeter';
+import { currentLocale, fmtInt, type Locale } from '../i18n/core';
+import { snakeCodeText } from '../i18n/snakeCode';
 import { renderLines, type CodeLine, type CodeMode } from './ensenaleCode';
-import { BATCH, GAMMA, INIT_SEED, LR, MOVES, OUT_N, REWARD, SYNC, MAX_IDLE, inCount, type Memory, type Vision } from './snake';
+import { BATCH, GAMMA, INIT_SEED, LR, OUT_N, REWARD, SYNC, MAX_IDLE, inCount, moveNames, type Memory, type Vision } from './snake';
 
 export interface SnakeCodeState {
   /** Lo que ve la red: sus ojos (7 entradas) o sus ojos y la ayuda (10). */
@@ -35,81 +36,82 @@ export function newSnakeCodeState(): SnakeCodeState {
 }
 
 /*SNIP-START*/
-export function buildLines(cs: SnakeCodeState): CodeLine[] {
+export function buildLines(cs: SnakeCodeState, l: Locale = currentLocale()): CodeLine[] {
+  const C = snakeCodeText(l);
   const L: CodeLine[] = [];
   const add = (t: string, o?: Partial<CodeLine>): void => { L.push({ ...(o || {}), t } as CodeLine); };
   add('import { NetworkN, Adam, linear, setRandom, seededRandom } from "@dniskav/neuron";');
   add('');
   const IN_N = inCount(cs.vision), help = cs.vision === 'ayuda';
-  add('// Una red SIN capa oculta: mira ' + IN_N + ' cosas y dice cuánto vale cada una de las ' + OUT_N + ' jugadas');
-  add('// (girar a la izquierda, seguir recto, girar a la derecha)');
-  add('setRandom(seededRandom(' + INIT_SEED + '));   // así nace la de esta pantalla');
+  add(C.netLooks(IN_N, OUT_N));
+  add(C.netMoves);
+  add('setRandom(seededRandom(' + INIT_SEED + '));   ' + C.born);
   add('const red = new NetworkN([' + IN_N + ', ' + OUT_N + '], { activations: [linear], optimizer: () => new Adam() });');
-  add('const copia = new NetworkN([' + IN_N + ', ' + OUT_N + '], { activations: [linear] });   // una copia congelada de la red');
+  add('const copia = new NetworkN([' + IN_N + ', ' + OUT_N + '], { activations: [linear] });   ' + C.frozen);
   add('setRandom(null);');
   add('copia.setWeights(red.getWeights());');
   add('');
-  add(cs.memCount ? '// Los recuerdos: lo que vio, qué jugada hizo, qué premio tuvo y lo que vio después (' + fmtCount(cs.memCount) + ' guardados)' : '// Los recuerdos: lo que vio, qué jugada hizo, qué premio tuvo y lo que vio después');
+  add(cs.memCount ? C.memories + C.stored(fmtInt(cs.memCount, l)) : C.memories);
   if (cs.memCount) {
     add('const recuerdos = [');
-    if (cs.memCount > SHOW) add('  // … y ' + fmtCount(cs.memCount - SHOW) + ' más', { disp: true });
+    if (cs.memCount > SHOW) add('  ' + C.more(fmtInt(cs.memCount - SHOW, l)), { disp: true });
     cs.recent.slice(-SHOW).forEach((m, i) => add('  ' + mem(m) + ',', { grp: 'ej', i }));
     add('];');
-  } else add('const recuerdos = [];   // todavía no ha jugado nada');
+  } else add('const recuerdos = [];   ' + C.notPlayed);
   add('');
   if (help) {
-    add('// ✍ ESCRITO POR UNA PERSONA: la red no lo aprende, se lo dan hecho');
-    add('// Cuánto sitio le queda a la serpiente si hace esa jugada');
+    add(C.byPerson);
+    add(C.howMuchRoom);
     add('function sitioTras(jugada) {');
-    add('  const [x, y] = casillaAl(jugada);   // la casilla a la que iría');
-    add('  if (choca(x, y)) return 0;           // pared o cuerpo');
+    add('  const [x, y] = casillaAl(jugada);   ' + C.cellAhead);
+    add('  if (choca(x, y)) return 0;           ' + C.wallOrBody);
     add('  const vistas = new Set([x + "," + y]), pila = [[x, y]];');
-    add('  while (pila.length) {                // un «relleno»: se extiende por las casillas libres');
+    add('  while (pila.length) {                ' + C.flood);
     add('    const [px, py] = pila.pop();');
     add('    for (const [vx, vy] of vecinas(px, py))');
     add('      if (!choca(vx, vy) && !vistas.has(vx + "," + vy)) { vistas.add(vx + "," + vy); pila.push([vx, vy]); }');
     add('  }');
-    add('  return vistas.size;                  // casillas libres a las que podría llegar');
+    add('  return vistas.size;                  ' + C.reachable);
     add('}');
-    add('// ✍ «¿cabe?»: sitio ÷ largo, como mucho 1 (1 = cabe entera, 0 = choca o se encierra)');
-    add('const cabe = [0, 1, 2].map((j) => Math.min(sitioTras(j) / serpiente.largo, 1));   // [izquierda, recto, derecha]');
+    add(C.fits);
+    add('const cabe = [0, 1, 2].map((j) => Math.min(sitioTras(j) / serpiente.largo, 1));   ' + C.order);
     add('');
   }
-  add('// Cada paso: la red mira y dice cuánto vale cada jugada');
+  add(C.eachStep);
   add(help
-    ? 'const ve = [peligroIzq, peligroDelante, peligroDer, comidaDelante, comidaDetras, comidaIzq, comidaDer, ...cabe];   // 7 de sus ojos + 3 de «¿cabe?»'
-    : 'const ve = [peligroIzq, peligroDelante, peligroDer, comidaDelante, comidaDetras, comidaIzq, comidaDer];   // cada uno 0 o 1', { m: 'exam' });
-  add('const valores = red.predict(ve);   // [izquierda, recto, derecha]', { m: 'exam' });
+    ? 'const ve = [peligroIzq, peligroDelante, peligroDer, comidaDelante, comidaDetras, comidaIzq, comidaDer, ...cabe];   ' + C.sevenPlusThree
+    : 'const ve = [peligroIzq, peligroDelante, peligroDer, comidaDelante, comidaDetras, comidaIzq, comidaDer];   ' + C.zeroOrOne, { m: 'exam' });
+  add('const valores = red.predict(ve);   ' + C.order, { m: 'exam' });
   add('');
-  add('// Casi siempre elige la que más vale. Con probabilidad ' + f2(cs.epsilon) + ' tira un dado y prueba una al azar (así descubre cosas)');
+  add(C.explore(f2(cs.epsilon)));
   add('const alAzar = Math.random() < ' + f2(cs.epsilon) + ';', { m: 'exam' });
   add('const jugada = alAzar ? Math.floor(Math.random() * 3) : valores.indexOf(Math.max(...valores));', { m: 'exam' });
   add('');
-  add('// El juego da el premio: +' + REWARD.eat + ' si come, ' + REWARD.die + ' si choca, ' + REWARD.step + ' por cada paso, ' + REWARD.loop + ' si da vueltas ' + MAX_IDLE + ' pasos sin comer');
+  add(C.reward(REWARD.eat, REWARD.die, REWARD.step, REWARD.loop, MAX_IDLE));
   add('const premio = serpiente.mover(jugada);');
   add('recuerdos.push({ ve, jugada, premio, siguiente: serpiente.mira(), fin: serpiente.acabo });');
   add('');
-  add('// Aprender: repasa ' + BATCH + ' recuerdos al azar. Nadie le dice qué jugada era la buena: solo lo que pasó después');
+  add(C.learn(BATCH));
   add('for (let i = 0; i < ' + BATCH + '; i++) {');
   add('  const r = recuerdos[Math.floor(Math.random() * recuerdos.length)];');
-  add('  // meta = su premio + (si no acabó) lo mejor que puede venir después, contado por la copia congelada');
+  add('  ' + C.goal);
   add('  const meta = r.premio + (r.fin ? 0 : ' + GAMMA + ' * Math.max(...copia.predict(r.siguiente)));');
   add('  const pedido = red.predict(r.ve);');
-  add('  pedido[r.jugada] = meta;   // solo cambia la jugada que hizo; las otras se quedan como están');
+  add('  pedido[r.jugada] = meta;   ' + C.onlyMove);
   add('  red.train(r.ve, pedido, ' + LR + ');', { m: 'learn' });
   add('}');
   add('');
-  add('// Cada ' + SYNC + ' pasos, la copia se pone al día');
+  add(C.sync(SYNC));
   add('if (pasos % ' + SYNC + ' === 0) copia.setWeights(red.getWeights());');
   return L;
 }
 /*SNIP-END*/
 
 /** El texto copiable (sin las líneas «… y N más»). */
-export function rawText(cs: SnakeCodeState): string {
-  return buildLines(cs).filter((l) => !l.disp).map((l) => l.t).join('\n');
+export function rawText(cs: SnakeCodeState, l?: Locale): string {
+  return buildLines(cs, l).filter((l) => !l.disp).map((l) => l.t).join('\n');
 }
-export function renderCodeHtml(cs: SnakeCodeState): string { return renderLines(buildLines(cs)); }
+export function renderCodeHtml(cs: SnakeCodeState, l?: Locale): string { return renderLines(buildLines(cs, l)); }
 
 const r3 = (x: number): number => Math.round(x * 1000) / 1000;
 /** Una situación de muestra: pared delante, comida a la derecha (con ayuda: a los lados cabe entera; delante choca, no cabe). */
@@ -117,24 +119,24 @@ export const sampleOf = (v: Vision): number[] => (v === 'ayuda' ? [0, 1, 0, 0, 0
 export const SAMPLE = sampleOf('ojos');
 
 /*BRAIN-START*/
-export function brainText(flat: number[], verdict: string, trained: boolean, vision: Vision = 'ojos'): string {
-  const IN_N = inCount(vision);
+export function brainText(flat: number[], verdict: string, trained: boolean, vision: Vision = 'ojos', l: Locale = currentLocale()): string {
+  const IN_N = inCount(vision), C = snakeCodeText(l);
   return [
     'import { NetworkN, linear } from "@dniskav/neuron";', '',
-    trained ? '// Lo que aprendió: ' + flat.length + ' números (' + (IN_N + 1) + ' por cada jugada)' : '// Sin enseñarle nada: estos números son al azar',
+    trained ? C.learned(flat.length, IN_N + 1) : C.random,
     'const aprendido = [' + flat.map(r3).join(', ') + '];', '',
-    '// Ponérselo a una red nueva: ya sabe jugar, sin entrenar',
+    C.putBack,
     'const red = new NetworkN([' + IN_N + ', ' + OUT_N + '], { activations: [linear] });',
     'red.setWeights(aprendido);',
-    'red.predict(' + bits(sampleOf(vision)) + ');   // pared delante y comida a la derecha' + (vision === 'ayuda' ? ' (cabe a los lados, delante no)' : '') + ' → ' + verdict,
+    'red.predict(' + bits(sampleOf(vision)) + ');   ' + C.sample + (vision === 'ayuda' ? C.sampleHelp : '') + ' → ' + verdict,
   ].join('\n');
 }
 /*BRAIN-END*/
 
 /** Lo que dice una red con los números redondeados del panel para la situación de muestra: los tres valores y la jugada que elegiría. */
-export function verdictOf(flat: number[], vision: Vision = 'ojos'): string {
+export function verdictOf(flat: number[], vision: Vision = 'ojos', l?: Locale): string {
   const n = new NetworkN([inCount(vision), OUT_N], { activations: [linear] });
   n.setWeights(flat.map(r3));
   const q = n.predict(sampleOf(vision));
-  return '[' + q.map(f2).join(', ') + '] ' + MOVES[q.indexOf(Math.max(...q))];
+  return '[' + q.map(f2).join(', ') + '] ' + moveNames(l)[q.indexOf(Math.max(...q))];
 }

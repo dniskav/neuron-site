@@ -3,6 +3,8 @@
  * Colores de aprendizaje y examen salen de semillas fijas; la neurona nace con pesos de otra semilla.
  */
 import { NeuronN } from '@dniskav/neuron';
+import type { Locale } from '../i18n/core';
+import { ensenaleText } from '../i18n/ensenale';
 import { mulberry32 } from '../viz/core/rng';
 import { q2, hsl } from '../viz/core/colors';
 
@@ -61,11 +63,14 @@ export const ALL: number[][] = makeColors(TRAIN_SEED, 34).map(q2);
 /** Los 12 colores del examen. */
 export const EXAM: number[][] = makeExam(EXAM_SEED, 12).map(q2);
 
-/** Colores rápidos para probar. */
-export const QUICK: [string, string][] = [
-  ['#f5d742', 'amarillo'], ['#1f2f7a', 'azul marino'], ['#f080b8', 'rosa'],
-  ['#14532d', 'verde oscuro'], ['#8a8a8a', 'gris'], ['#e8742a', 'naranja'],
-];
+const QUICK_HEX = ['#f5d742', '#1f2f7a', '#f080b8', '#14532d', '#8a8a8a', '#e8742a'];
+/** Colores rápidos para probar, con su nombre en el idioma pedido: [hex, nombre]. */
+export function quickColors(l?: Locale): [string, string][] {
+  const names = ensenaleText(l).quick;
+  return QUICK_HEX.map((hex, i) => [hex, names[i]]);
+}
+/** Los nombres en español (para quien todavía no pasa el idioma). */
+export const QUICK: [string, string][] = quickColors('es');
 
 const HUES = [0, 35, 60, 130, 190, 230, 290], ROWS = [88, 70, 52, 36, 20], GRAYS = [96, 74, 52, 30, 10];
 /** Rejilla 8×5 del selector propio: 7 tonos por 5 luminosidades, y una columna de grises. */

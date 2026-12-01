@@ -12,6 +12,8 @@
 import type { NeuronN } from '@dniskav/neuron';
 import { ALL, BRAIN_SCALE, EPOCHS, EXAM, FULLN, LR, PLATEAU, SIZES, labelOf, newNeuron, passError } from '../../data/ensenale';
 import { computeCmp } from '../../data/ensenaleCompare';
+import { fmtDec, fmtPct } from '../../i18n/core';
+import { ensenaleText } from '../../i18n/ensenale';
 import { hexRgb } from '../../viz/core/colors';
 import { createLoop } from '../../viz/core/loop';
 import { reducedMotion } from '../../viz/core/motion';
@@ -52,6 +54,7 @@ const FAST: Dur = { in: 0.42, out: 0.22, back: 0.32 };
 const EXAMD: Dur = { in: 0.75, out: 0.42, back: 0 };
 
 export function startEnsenale(): void {
+  const tx = ensenaleText();
   const reduced = reducedMotion();
   const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
   const cv = $<HTMLCanvasElement>('eneuron'), fcv = $<HTMLCanvasElement>('emeter'), sec = $('ensenale');
@@ -70,8 +73,8 @@ export function startEnsenale(): void {
   /* la curva: cuánto se equivoca la neurona en los ejemplos que ve, tras cada repaso (de `predict`, no de mentira) */
   const curve = new CurveHistory(), capEl = $('ecap');
   const flatNow = (): boolean => !!plateau(curve.recent, 0, PLATEAU)?.flat;
-  const capText = (): string => (flatNow() ? FLAT_MESSAGE + ' Sigue ajustándose, pero el error ya no baja.' : curve.total ? 'Cuánto se equivoca en los ' + st.set.length + ' ejemplos, repaso a repaso: ' + num2(curve.recent[curve.recent.length - 1]) : '');
-  const num2 = (x: number): string => x.toFixed(3).replace('.', ',');
+  const capText = (): string => (flatNow() ? FLAT_MESSAGE + ' ' + tx.plateauMore : curve.total ? tx.curveCap(st.set.length, num2(curve.recent[curve.recent.length - 1])) : '');
+  const num2 = (x: number): string => fmtDec(x, 3);
   const paintCurve = (): void => { capEl.textContent = capText(); curveLoop.redraw(); };
   const passDone = (): void => { curve.add(passError(st.net as NeuronN, st.set)); paintCurve(); };
   const T = { s: 1, ox: 0, oy: 0 };
@@ -91,17 +94,17 @@ export function startEnsenale(): void {
     jars.highlight(k);
   }
   function setJar(k: number, pct: number): void {
-    jars.set(k, pct, (k ? k + ' ejemplos' : 'Sin enseñarle') + ': ' + pct + ' % de aciertos');
-    if (cards[k]) (cards[k].querySelector('.res') as HTMLElement).textContent = pct + ' %';
+    jars.set(k, pct, tx.jarTitle(tx.jarName(k), pct));
+    if (cards[k]) (cards[k].querySelector('.res') as HTMLElement).textContent = fmtPct(pct);
   }
   function phrase(k: number, pct: number): { m: string; extra: string } {
     const l = k ? ALL.slice(0, k).filter(labelOf).length : 0;
-    const extra = k ? 'Vio ' + l + (l === 1 ? ' claro y ' : ' claros y ') + (k - l) + (k - l === 1 ? ' oscuro.' : ' oscuros.') : 'No vio ningún ejemplo.';
+    const extra = k ? tx.seen(l, k - l) : tx.seenNone;
     let m: string;
-    if (k === 0) m = 'Sin enseñarle nada, responde casi al azar.';
-    else if (pct >= 85) m = 'Cuantos más ejemplos, mejor responde.';
-    else if (k <= 5) m = 'Con tan pocos ejemplos, adivina más que aprende.';
-    else m = 'Va pillando la idea, pero todavía se equivoca.';
+    if (k === 0) m = tx.phraseRandom;
+    else if (pct >= 85) m = tx.phraseGood;
+    else if (k <= 5) m = tx.phraseFew;
+    else m = tx.phraseHalf;
     return { m, extra };
   }
   // ---------- director ----------
@@ -123,16 +126,16 @@ export function startEnsenale(): void {
     pctShown = null; nar.phrase();
     markActive(k); setLeg(k ? 'learn' : 'exam');
     view.ripple(false);
-    say(k ? 'Neurona nueva. Le enseñas ' + k + ' colores.' : 'Neurona nueva, sin enseñarle nada.');
+    say(tx.sayNew(k));
     if (reduced) { instant(); return; }
-    if (k === 0) { setStatus('Neurona nueva, sin enseñarle nada'); beginExam(); }
-    else { st.phase = 'feed'; setStatus('Neurona nueva · aprendiendo… 0/' + k); }
+    if (k === 0) { setStatus(tx.statusNew); beginExam(); }
+    else { st.phase = 'feed'; setStatus(tx.statusLearning(0, k)); }
   }
   function trainPass(): void { st.set.forEach((c) => (st.net as NeuronN).train(c, labelOf(c), LR)); }
   function beginExam(): void {
     view.sync(false); code.cur(null);
     st.phase = 'exam'; st.eidx = 0; st.et = 0.6; st.done = 0; st.correct = 0; setLeg('exam');
-    if (st.k) setStatus('Examen · ¿claro u oscuro? Solo responde, no cambia'); else setStatus('Examen sin haberle enseñado · ¿claro u oscuro?');
+    setStatus(st.k ? tx.statusExam : tx.statusExamUntaught);
   }
   function launch(kind: Item['kind'], col: number[], i: number, d: Dur): void {
     code.cur(kind === 'train' ? 'ej' : 'ex', i);
@@ -146,8 +149,8 @@ export function startEnsenale(): void {
     setJar(k, pct);
     const p = phrase(k, pct);
     nar.phrase(p.m, p.extra);
-    setStatus('Examen terminado · ' + st.correct + ' de 12');
-    say('Acertó ' + st.correct + ' de 12, un ' + pct + ' por ciento. ' + p.m);
+    setStatus(tx.statusDone(st.correct));
+    say(tx.sayDone(st.correct, pct, p.m));
   }
   function instant(): void {
     const net = st.net as NeuronN;
@@ -182,7 +185,7 @@ export function startEnsenale(): void {
       view.answer({ a: it.a, p: it.p, ok: it.ok, era: labelOf(it.c), hold });
       it.delta = observed().observed.train(it.c, labelOf(it.c), LR)[0][0];
       st.seen++;
-      setStatus('Neurona nueva · aprendiendo… ' + st.seen + '/' + st.k);
+      setStatus(tx.statusLearning(st.seen, st.k as number));
       it.stage = 'back'; it.t = 0;
     }
   }
@@ -203,17 +206,17 @@ export function startEnsenale(): void {
 
   // ---------- probar un color ----------
   function probeSay(it: { c: number[]; a: number; ok: boolean }): void {
-    const rule = labelOf(it.c) ? 'claro' : 'oscuro', she = it.a ? 'claro' : 'oscuro';
-    const t = 'Tú dirías: ' + rule + ' · Ella dice: ' + she + (it.ok ? ' ✓' : ' ✗');
-    setStatus(t); say(t + (it.ok ? '. Acertó.' : '. Se equivocó.'));
+    const rule = labelOf(it.c) ? tx.light : tx.dark, she = it.a ? tx.light : tx.dark;
+    const t = tx.probeLine(rule, she) + (it.ok ? ' ✓' : ' ✗');
+    setStatus(t); say(t + (it.ok ? tx.probeRight : tx.probeWrong));
   }
   function probe(hex: string): void {
     pdot.style.background = hex;
-    if (st.phase === 'feed' || st.phase === 'review' || st.phase === 'settle' || st.phase === 'exam') { setStatus('Espera a que termine el examen para probar tu color'); return; }
+    if (st.phase === 'feed' || st.phase === 'review' || st.phase === 'settle' || st.phase === 'exam') { setStatus(tx.waitProbe); return; }
     if (!st.net) {
       const fresh = newNeuron();
       bindNet(fresh);
-      setStatus('Neurona nueva, sin enseñarle nada'); code.reset({ k: 0, w0: fresh.weights.slice() });
+      setStatus(tx.statusNew); code.reset({ k: 0, w0: fresh.weights.slice() });
     }
     const net = st.net as NeuronN, c = hexRgb(hex);
     setLeg('exam'); code.probe(c);
@@ -225,7 +228,7 @@ export function startEnsenale(): void {
     }
     items.push({ kind: 'probe', c, i: 0, d: EXAMD, stage: 'in', t: 0, p: 0, a: 0, ok: false, z: 0, dead: false });
     view.showSample(c, 1.6);
-    setStatus('Probando tu color…');
+    setStatus(tx.probing);
   }
   bindColorPicker({ btn: $('pickc'), pop: $('ppop'), quick: $('pq') }, probe);
 
@@ -243,7 +246,7 @@ export function startEnsenale(): void {
         st.pass++; trainPass(); passDone(); view.flash = Math.max(view.flash, 0.5);
         const delta = observed().observed.poll()[0][0];
         items.push({ kind: 'rev', c: [], i: 0, stage: 'back', t: 0, d: { back: 0.3 }, delta, p: 0, a: 0, ok: false, z: 0, dead: false });
-        setStatus('repasando… ' + st.pass + '/' + EPOCHS);
+        setStatus(tx.statusReview(st.pass, EPOCHS));
         st.rt = 0.07;
         if (st.pass >= EPOCHS) st.phase = 'settle';
       }
@@ -282,14 +285,14 @@ export function startEnsenale(): void {
   });
   const meterLoop = mountBrainMeter({
     canvas: fcv, meter, reduced, caption: { el: $('emetercap'), text: () => pctCaption(pctShown) },
-    aria: () => brainAria(meter, st.phase === 'done' ? Math.round((st.correct / 12) * 100) : null, 'de aciertos en el examen'),
+    aria: () => brainAria(meter, st.phase === 'done' ? Math.round((st.correct / 12) * 100) : null, tx.meterWhat),
   });
 
   const curveLoop = mountLearningCurve($('ecurve'), {
-    history: () => curve, plateau: () => plateau(curve.recent, 0, PLATEAU), window: 3, minX: EPOCHS, empty: 'aquí se verá cómo se equivoca menos',
-    yLabel: () => 'error ' + num2(Math.max(0.01, ...curve.recent)),
+    history: () => curve, plateau: () => plateau(curve.recent, 0, PLATEAU), window: 3, minX: EPOCHS, empty: tx.curveEmpty,
+    yLabel: () => tx.yError(num2(Math.max(0.01, ...curve.recent))),
     yMax: () => Math.max(0.01, ...curve.recent) * 1.08,
-    aria: () => 'Curva de aprendizaje: cuánto se equivoca en los ejemplos, repaso a repaso (' + curve.total + ' repasos)' + (flatNow() ? '. ' + FLAT_MESSAGE : '') + '.',
+    aria: () => tx.curveAria(curve.total) + (flatNow() ? '. ' + FLAT_MESSAGE : '') + '.',
   });
 
   // ---------- controles ----------

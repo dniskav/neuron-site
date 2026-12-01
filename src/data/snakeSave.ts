@@ -8,6 +8,7 @@
  * los mismos pesos predice igual, y Adam las rehace en unos pasos.
  */
 import { ModelSaver, type NetworkN } from '@dniskav/neuron';
+import { snakeUiText } from '../i18n/snake';
 import { checkCurve, type CurveData } from '../viz/learningCurve';
 import { SAVE_APP, decode, encode, stringify, type Decoded, type Envelope } from '../viz/savedModel';
 import { OUT_N, SIZE, Session, newNet, type Death, type GameResult, type Vision } from './snake';
@@ -48,7 +49,7 @@ export interface SnakeSave {
 const DEATHS: Death[] = ['none', 'pared', 'cuerpo', 'vueltas'];
 const nat = (x: unknown, max = 1e9): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x <= max;
 const obj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
-const bad = (what: string): never => { throw new Error('«' + what + '» no es válido'); };
+const bad = (what: string): never => { throw new Error(snakeUiText().invalid(what)); };
 
 /** Foto de una serpiente que aprende (con el seed de su serie y los contadores de su cerebro). */
 export function toSave(session: Session, seed: number, brain: Counters): SnakeSave {
@@ -61,47 +62,49 @@ export function toSave(session: Session, seed: number, brain: Counters): SnakeSa
   };
 }
 
-/** Comprueba la forma de lo guardado (números enteros y finitos, listas de su largo). Lanza con el motivo en español. */
+/** Comprueba la forma de lo guardado (números enteros y finitos, listas de su largo). Lanza con el motivo en el idioma de la página. */
 export function checkSave(x: unknown, version: number = SNAKE_VERSION): SnakeSave {
-  if (!obj(x)) return bad('lo guardado');
+  const F = snakeUiText().field;
+  if (!obj(x)) return bad(F.saved);
   /* la versión 1 (solo el nivel 1) no decía qué veía la red: veía solo con sus ojos */
   const vision = version < 2 ? 'ojos' : x.vision;
-  if (!VISIONS.includes(vision as Vision)) bad('lo que ve la red');
+  if (!VISIONS.includes(vision as Vision)) bad(F.vision);
   const { seed, games, steps, best, results, net, target, brain } = x;
   /* la curva: obligatoria desde la versión 3 (y con tantos intentos como partidas); antes no existía */
   let curve: CurveData | null = null;
   if (version >= 3) {
-    try { curve = checkCurve(x.curve); } catch (e) { bad('la curva de aprendizaje (' + (e as Error).message + ')'); }
-    if (curve && curve.total !== games) bad('la curva de aprendizaje (no cuenta las mismas partidas)');
+    try { curve = checkCurve(x.curve); } catch (e) { bad(F.curve((e as Error).message)); }
+    if (curve && curve.total !== games) bad(F.curve(F.curveCount));
   }
-  if (!nat(seed) || seed < 1) bad('semilla');
-  if (!nat(games, 1e7)) bad('partidas');
-  if (!nat(steps, 1e9)) bad('pasos');
-  if (!nat(best, SIZE * SIZE)) bad('récord');
-  if (!Array.isArray(results) || results.length !== Math.min(games as number, RESULTS_KEEP)) bad('últimas partidas');
+  if (!nat(seed) || seed < 1) bad(F.seed);
+  if (!nat(games, 1e7)) bad(F.games);
+  if (!nat(steps, 1e9)) bad(F.steps);
+  if (!nat(best, SIZE * SIZE)) bad(F.best);
+  if (!Array.isArray(results) || results.length !== Math.min(games as number, RESULTS_KEEP)) bad(F.results);
   const rs = (results as unknown[]).map((r) => {
     if (!obj(r) || !nat(r.food, SIZE * SIZE) || !nat(r.steps, 1e6) || !DEATHS.includes(r.death as Death) || !nat(r.explored, 1e6)
-      || (r.trapped !== undefined && typeof r.trapped !== 'boolean')) return bad('una de las últimas partidas');
+      || (r.trapped !== undefined && typeof r.trapped !== 'boolean')) return bad(F.result);
     return { food: r.food, steps: r.steps, death: r.death as Death, explored: r.explored, ...(r.trapped === undefined ? {} : { trapped: r.trapped }) } as GameResult;
   });
-  if (rs.some((r) => r.food > (best as number))) bad('récord (hay una partida que comió más)');
-  if (!obj(net)) bad('red');
-  if (!obj(target)) bad('copia de la red');
+  if (rs.some((r) => r.food > (best as number))) bad(F.bestLow);
+  if (!obj(net)) bad(F.net);
+  if (!obj(target)) bad(F.target);
   if (!obj(brain) || !nat(brain.steps) || !Array.isArray(brain.travel) || brain.travel.length !== 1 || !Array.isArray(brain.travel[0])
-    || brain.travel[0].length !== OUT_N || !brain.travel[0].every((v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0)) bad('cerebro');
+    || brain.travel[0].length !== OUT_N || !brain.travel[0].every((v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0)) bad(F.brain);
   return { vision: vision as Vision, seed: seed as number, games: games as number, steps: steps as number, best: best as number, results: rs, curve, net: net as Weights, target: target as Weights, brain: { steps: (brain as Counters).steps, travel: (brain as Counters).travel.map((l) => l.slice()) } };
 }
 
 /** Pone los pesos de un texto de `ModelSaver` en una red nueva (comprueba forma y números; lanza si no encaja). */
 function weightsInto(net: NetworkN, w: Weights, what: string): void {
   try { ModelSaver.fromJSON(net, JSON.stringify(w)); }
-  catch (e) { throw new Error('los números de ' + what + ' no encajan con esta red (' + String((e as Error).message).replace(/^ModelSaver\.fromJSON:\s*/, '') + ')'); }
+  catch (e) { throw new Error(snakeUiText().misfit(what, String((e as Error).message).replace(/^ModelSaver\.fromJSON:\s*/, ''))); }
 }
 
 /** Una serpiente como estaba al guardar (la memoria de jugadas, vacía). Lanza, sin devolver nada a medias, si algo no encaja. */
 export function restoreSession(save: SnakeSave): { session: Session; brain: Counters; seed: number } {
   const net = newNet(save.vision), target = newNet(save.vision);
-  weightsInto(net, save.net, 'la red'); weightsInto(target, save.target, 'su copia');
+  const T = snakeUiText();
+  weightsInto(net, save.net, T.theNet); weightsInto(target, save.target, T.itsCopy);
   const session = new Session(save.seed, net, save.vision);
   session.target.setWeights(target.getWeights());
   session.restoreProgress({ ...save, curve: save.curve ?? undefined });

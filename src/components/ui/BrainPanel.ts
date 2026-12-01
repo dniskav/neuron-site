@@ -2,6 +2,7 @@ import type { NeuronN } from '@dniskav/neuron';
 import { brainText, verdictOf } from '../../data/ensenaleCode';
 import { WM } from '../../data/ensenaleCompare';
 import type { CmpRow } from '../../data/ensenaleCompare';
+import { ensenaleText } from '../../i18n/ensenale';
 import { highlight } from '../../viz/highlight';
 import { Panel, bindCopy } from './Panel';
 
@@ -50,7 +51,7 @@ export class BrainPanel {
     const el = this.rows[i], bar = el.querySelector('.bb') as HTMLElement, wd = Math.min(1, Math.abs(v) / WM) * 50;
     bar.style.width = wd + '%'; bar.style.left = (v >= 0 ? 50 : 50 - wd) + '%';
     el.classList.toggle('neg', v < 0);
-    (el.querySelector('.bv') as HTMLElement).textContent = (v < 0 ? '−' : '+') + Math.abs(v).toFixed(2) + (v < 0 && i < 3 ? ' · resta' : '');
+    (el.querySelector('.bv') as HTMLElement).textContent = (v < 0 ? '−' : '+') + Math.abs(v).toFixed(2) + (v < 0 && i < 3 ? ensenaleText().subtracts : '');
   }
   private show(txt: string): void {
     if (txt === this.lastText) return;
@@ -59,7 +60,7 @@ export class BrainPanel {
   }
 
   refresh(): void {
-    const { net, k, results } = this.getState();
+    const { net, k, results } = this.getState(), T = ensenaleText();
     Object.keys(this.crows).forEach((key) => {
       const ke = +key, el = this.crows[ke];
       el.classList.toggle('tried', results[ke] !== undefined);
@@ -75,19 +76,19 @@ export class BrainPanel {
     }
     if (!net) {
       this.rows.forEach((el) => { (el.querySelector('.bb') as HTMLElement).style.width = '0%'; (el.querySelector('.bv') as HTMLElement).textContent = '–'; el.classList.remove('neg'); });
-      this.noteEl.textContent = 'Todavía no hay neurona: elige un conjunto o prueba un color.';
+      this.noteEl.textContent = T.noNeuron;
       this.curEl.textContent = '';
-      this.show('// Elige un conjunto de ejemplos o prueba un color:\n// aquí verás los números que aprende.');
+      this.show(T.noNeuronCode);
       return;
     }
     const w = net.weights, b = net.bias, trained = k > 0;
     for (let i = 0; i < 3; i++) this.setRow(i, w[i]);
     this.setRow(3, b);
-    this.noteEl.textContent = trained ? '' : 'Aún no ha aprendido: estos números son al azar.';
+    this.noteEl.textContent = trained ? '' : T.untrainedNote;
     this.curEl.textContent = '';
     if (trained) {
-      const ord = [0, 1, 2].sort((a, c) => Math.abs(w[c]) - Math.abs(w[a])), top = ord[0], nm = ['el rojo', 'el verde', 'el azul'];
-      if (Math.abs(w[top]) > 0.15 && Math.abs(w[ord[1]]) < 0.85 * Math.abs(w[top])) this.curEl.textContent = 'Lo que más pesa en su decisión: ' + nm[top] + (w[top] < 0 ? ', pero para restar.' : '.');
+      const ord = [0, 1, 2].sort((a, c) => Math.abs(w[c]) - Math.abs(w[a])), top = ord[0], nm = T.theChan;
+      if (Math.abs(w[top]) > 0.15 && Math.abs(w[ord[1]]) < 0.85 * Math.abs(w[top])) this.curEl.textContent = T.heaviest(nm[top], w[top] < 0);
     }
     this.show(brainText(trained ? k : 0, w, b, verdictOf(w, b)));
   }

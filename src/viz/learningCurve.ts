@@ -10,6 +10,8 @@
  * grandes), y la curva lo dibuja tal cual: una franja de mínimo a máximo, no puntos inventados. Todo cabe en ~5 KB de texto.
  */
 
+import { sharedText } from '../i18n/shared';
+
 export interface Bucket { n: number; sum: number; min: number; max: number }
 export interface CurveData { total: number; old: [number, number, number, number][]; recent: number[] }
 export interface CurveLimits { keep: number; bucket: number; maxBuckets: number }
@@ -57,19 +59,20 @@ export class CurveHistory {
 
 /** Comprueba la forma de un historial guardado. Lanza con el motivo. */
 export function checkCurve(d: unknown, lim: CurveLimits = CURVE_LIMITS): CurveData {
-  const bad = (what: string): never => { throw new Error('«' + what + '» no es válido'); };
+  const T = sharedText().curveError;
+  const bad = (what: string): never => { throw new Error(T.invalid(what)); };
   const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
-  if (!d || typeof d !== 'object' || Array.isArray(d)) return bad('la curva');
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return bad(T.curve);
   const { total, old, recent } = d as Record<string, unknown>;
-  if (typeof total !== 'number' || !Number.isInteger(total) || total < 0 || total > 1e7) bad('el total de la curva');
-  if (!Array.isArray(old) || old.length > lim.maxBuckets) bad('los cubos de la curva');
-  if (!Array.isArray(recent) || recent.length > lim.keep + lim.bucket || !recent.every(num)) bad('los últimos intentos de la curva');
+  if (typeof total !== 'number' || !Number.isInteger(total) || total < 0 || total > 1e7) bad(T.total);
+  if (!Array.isArray(old) || old.length > lim.maxBuckets) bad(T.buckets);
+  if (!Array.isArray(recent) || recent.length > lim.keep + lim.bucket || !recent.every(num)) bad(T.recent);
   let n = 0;
   for (const b of old as unknown[]) {
-    if (!Array.isArray(b) || b.length !== 4 || !b.every(num) || !Number.isInteger(b[0]) || b[0] < 1 || b[2] > b[3] || b[1] < b[2] * b[0] - 1e-6 || b[1] > b[3] * b[0] + 1e-6) bad('un cubo de la curva');
+    if (!Array.isArray(b) || b.length !== 4 || !b.every(num) || !Number.isInteger(b[0]) || b[0] < 1 || b[2] > b[3] || b[1] < b[2] * b[0] - 1e-6 || b[1] > b[3] * b[0] + 1e-6) bad(T.bucket);
     n += (b as number[])[0];
   }
-  if (n + (recent as unknown[]).length !== total) bad('la cuenta de la curva (los intentos no suman el total)');
+  if (n + (recent as unknown[]).length !== total) bad(T.count);
   return { total: total as number, old: (old as number[][]).map((b) => [b[0], b[1], b[2], b[3]] as [number, number, number, number]), recent: (recent as number[]).slice() };
 }
 

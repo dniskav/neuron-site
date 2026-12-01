@@ -7,6 +7,9 @@
  * llama empieza con una red nueva y lo cuenta. `older`: versiones anteriores que `check` sabe leer (recibe la versión del texto). El almacén (`SavedStore`) envuelve `localStorage` con try/catch: si el navegador
  * no deja guardar, la página funciona igual y `write` solo devuelve `false`.
  */
+import type { Locale } from '../i18n/core';
+import { sharedText } from '../i18n/shared';
+
 export const SAVE_APP = 'neuron-site';
 
 export interface Envelope<T> { app: typeof SAVE_APP; kind: string; version: number; savedAt: string; state: T }
@@ -25,12 +28,13 @@ export function stringify(env: Envelope<unknown>, pretty = true): string {
  * devuelve `{ ok: false, reason }`.
  */
 export function decode<T>(text: string, kind: string, version: number, check: (state: unknown, version: number) => T, older: readonly number[] = []): Decoded<T> {
+  const T = sharedText().envelope;
   let raw: unknown;
-  try { raw = JSON.parse(text); } catch { return { ok: false, reason: 'no es un archivo guardado de este sitio (no se puede leer)' }; }
+  try { raw = JSON.parse(text); } catch { return { ok: false, reason: T.unreadable }; }
   const e = raw as Partial<Envelope<unknown>> | null;
-  if (!e || typeof e !== 'object' || Array.isArray(e) || e.app !== SAVE_APP) return { ok: false, reason: 'no es un archivo guardado de este sitio' };
-  if (e.kind !== kind) return { ok: false, reason: 'es de otra pantalla («' + String(e.kind) + '»), no de esta («' + kind + '»)' };
-  if (e.version !== version && !older.includes(e.version as number)) return { ok: false, reason: 'es de otra versión (' + String(e.version) + '); esta entiende la ' + version };
+  if (!e || typeof e !== 'object' || Array.isArray(e) || e.app !== SAVE_APP) return { ok: false, reason: T.foreign };
+  if (e.kind !== kind) return { ok: false, reason: T.otherScreen(String(e.kind), kind) };
+  if (e.version !== version && !older.includes(e.version as number)) return { ok: false, reason: T.otherVersion(String(e.version), version) };
   try { return { ok: true, state: check(e.state, e.version as number), savedAt: typeof e.savedAt === 'string' ? e.savedAt : '' }; }
   catch (err) { return { ok: false, reason: (err as Error).message }; }
 }
@@ -59,9 +63,9 @@ export class SavedStore {
 }
 
 /** Tamaño en texto: «3,4 KB» (un KB = 1024 bytes, contando UTF-8). */
-export function sizeKB(text: string): string {
+export function sizeKB(text: string, l?: Locale): string {
   const bytes = typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(text).length : text.length;
-  return (bytes / 1024).toFixed(1).replace('.', ',') + ' KB';
+  return sharedText(l).envelope.size(bytes);
 }
 
 /** Un guardado con nombre: el texto completo del sobre (en una línea) y cuándo y cómo se llamó. */

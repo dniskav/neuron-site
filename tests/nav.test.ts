@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SCREENS } from '../src/data/nav';
+import { ensenaleText } from '../src/i18n/ensenale';
+import { equipoText } from '../src/i18n/equipo';
+import { paletaText } from '../src/i18n/paleta';
 
 const read = (f: string): string => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 
@@ -16,18 +19,23 @@ describe('Orden de las pantallas', () => {
     expect(order).toEqual(['hero', 'neurona', 'ensenale', 'equipo', 'paleta', 'snake', 'juegos', 'historia']);
   });
   it('las etiquetas de cada pantalla llevan su número', () => {
-    expect(read('src/components/screens/Ensenale.astro')).toContain('03 · ');
-    expect(read('src/components/screens/Equipo.astro')).toContain('04 · en equipo');
-    expect(read('src/components/screens/Paleta.astro')).toContain('05 · ');
+    expect(ensenaleText('es').eyebrow).toContain('03 · ');
+    expect(read('src/components/screens/Ensenale.astro')).toContain('{T.eyebrow}');
+    expect(equipoText('es').eyebrow).toBe('04 · en equipo');
+    expect(read('src/components/screens/Equipo.astro')).toContain('{T.eyebrow}');
+    expect(paletaText('es').page.eyebrow).toContain('05 · ');
+    expect(read('src/components/screens/Paleta.astro')).toContain('{P.eyebrow}');
     expect(read('src/components/screens/Snake.astro')).toContain('06 · ');
     expect(read('src/components/screens/Juegos.astro')).toContain('07');
     expect(read('src/components/screens/Historia.astro')).toContain('08');
   });
   it('el texto de Equipo enlaza con Enséñale (ya no con la paleta), la paleta recuerda Equipo, y Colores sigue en disco pero fuera de la página', () => {
-    expect(read('src/components/screens/Equipo.astro')).toContain('En Enséñale, una neurona sola bastaba');
-    expect(read('src/components/screens/Equipo.astro')).not.toContain('paredes');
-    expect(read('src/components/screens/Paleta.astro')).toContain('como ya viste en Equipo');
-    expect(read('src/components/screens/Equipo.astro')).not.toContain('neurona naranja');
+    expect(equipoText('es').sub).toContain('En Enséñale, una neurona sola bastaba');
+    expect(read('src/components/screens/Equipo.astro')).toContain('{T.sub}');
+    const equipo = read('src/components/screens/Equipo.astro') + read('src/i18n/equipo.ts');
+    expect(equipo).not.toContain('paredes');
+    expect(JSON.stringify(paletaText('es'))).toContain('como ya viste en Equipo');
+    expect(equipo).not.toContain('neurona naranja');
     expect(read('src/components/Home.astro')).not.toMatch(/Colores/);
     expect(read('src/components/screens/Colores.astro')).toContain('04 · ponerle nombre');
   });

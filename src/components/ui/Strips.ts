@@ -6,6 +6,8 @@
  * Cada una trabaja sobre el marcado que ponen los componentes Astro `ExamStrip`, `ResultStrip` y `ColorDots`.
  */
 
+import { sharedText } from '../../i18n/shared';
+
 /** El examen: `.ex` con una muestra `<i>` y una marca `<span>`. */
 export class ExamChips {
   private chips: HTMLElement[];
@@ -13,7 +15,7 @@ export class ExamChips {
   get length(): number { return this.chips.length; }
   /** Todos sin marca. */
   reset(): void {
-    this.chips.forEach((c, i) => { c.className = 'ex'; (c.lastChild as HTMLElement).textContent = ''; c.setAttribute('aria-label', 'Color ' + (i + 1) + ' del examen'); });
+    this.chips.forEach((c, i) => { c.className = 'ex'; (c.lastChild as HTMLElement).textContent = ''; c.setAttribute('aria-label', sharedText().exam.chip(i + 1)); });
   }
   /** El color `i` es el que se examina ahora (los demás dejan de serlo). */
   now(i: number): void { this.chips.forEach((c) => c.classList.remove('now')); this.chips[i].classList.add('now'); }
@@ -24,7 +26,7 @@ export class ExamChips {
     const c = this.chips[i];
     c.classList.remove('now'); c.classList.add(ok ? 'ok' : 'bad');
     (c.lastChild as HTMLElement).textContent = ok ? '✓' : '✗';
-    c.setAttribute('aria-label', 'Color ' + (i + 1) + ' del examen: ' + (ok ? 'acertó' : 'falló'));
+    c.setAttribute('aria-label', sharedText().exam.chipResult(i + 1, ok));
   }
 }
 

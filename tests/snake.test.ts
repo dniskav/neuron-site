@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BATCH, BRAIN_SCALE, EPS_END, EPS_GAMES, GAMMA, INPUT_NAMES, IN_HELP, IN_N, INPUT_NAMES_HELP, LEVELS, MAX_IDLE, MEMORY, MOVES, OUT_N, REWARD, SIZE, START_LEN, SYNC, WARM,
+  BATCH, BRAIN_SCALE, EPS_END, EPS_GAMES, GAMMA, IN_HELP, IN_N, MAX_IDLE, MEMORY, inputNames, inputNamesHelp, levels, moveNames, OUT_N, REWARD, SIZE, START_LEN, SYNC, WARM,
   Game, Session, epsilonAt, evaluate, fateOf, goalOf, inCount, meanFood, newNet, randomScore, refScore, ruleHelpMove, ruleHelpScore, ruleMove, ruleScore, trappedShare, type GameResult, type Memory, type Vision,
 } from '../src/data/snake';
 import { WINDOW, buildScript, num, runAuto, type AutoApi, type AutoCtx } from '../src/data/snakeAuto';
@@ -68,7 +68,7 @@ describe('Snake: las reglas del juego', () => {
     expect(r).toEqual({ reward: -0.5, ate: false, done: true, death: 'vueltas' });
   });
   it('lo que ve son 7 números de 0 o 1: peligro izquierda/delante/derecha y comida delante/detrás/izquierda/derecha', () => {
-    expect(INPUT_NAMES).toHaveLength(7); expect(IN_N).toBe(7);
+    expect(inputNames()).toHaveLength(7); expect(IN_N).toBe(7);
     expect(scene([8, 5]).vision()).toEqual([0, 0, 0, 1, 0, 0, 0]);   // delante
     expect(scene([2, 5]).vision()).toEqual([0, 0, 0, 0, 1, 0, 0]);   // detrás
     expect(scene([5, 2]).vision()).toEqual([0, 0, 0, 0, 0, 1, 0]);   // arriba = a su izquierda (mira a la derecha)
@@ -104,7 +104,7 @@ describe('Snake: la red y cómo aprende', () => {
     expect(n.getWeights()).toHaveLength(24);
     expect(n.getWeights()).toEqual(newNet().getWeights());
     expect(n.predict([0, 0, 0, 0, 0, 0, 0])).toHaveLength(OUT_N);
-    expect(MOVES).toEqual(['a la izquierda', 'recto', 'a la derecha']);
+    expect(moveNames()).toEqual(['a la izquierda', 'recto', 'a la derecha']);
   });
   it('la meta de un recuerdo es su premio más 0,9 por lo mejor que viene (con la copia congelada), y solo el premio si acabó', () => {
     const t = newNet(), m: Memory = { ve: [0, 0, 0, 1, 0, 0, 0], jugada: 1, premio: -0.01, siguiente: [0, 1, 0, 0, 0, 1, 0], fin: false };
@@ -388,7 +388,7 @@ describe('Nivel 2: «¿cabe?» (lo calcula una persona con un relleno)', () => {
     }
   });
   it('lo que ve: 7 números con sus ojos; 10 con ayuda (los mismos 7 y después izquierda, recto, derecha)', () => {
-    expect(IN_N).toBe(7); expect(IN_HELP).toBe(10); expect(INPUT_NAMES).toHaveLength(7); expect(INPUT_NAMES_HELP).toHaveLength(10);
+    expect(IN_N).toBe(7); expect(IN_HELP).toBe(10); expect(inputNames()).toHaveLength(7); expect(inputNamesHelp()).toHaveLength(10);
     expect(inCount('ojos')).toBe(7); expect(inCount('ayuda')).toBe(10);
     const g = pocket();
     const eyes = g.visionFor('ojos'), help = g.visionFor('ayuda');
@@ -405,7 +405,7 @@ describe('Nivel 2: «¿cabe?» (lo calcula una persona con un relleno)', () => {
     expect(s.look().ve).toHaveLength(10); expect(new Session(1).look().ve).toHaveLength(7);
     s.playGames(2);
     expect(s.memory[0].ve).toHaveLength(10); expect(s.memory[0].siguiente).toHaveLength(10);
-    expect(LEVELS.ayuda.title).toBe('Nivel 2: no encerrarse'); expect(LEVELS.ojos.title).toBe('Nivel 1: aprender con premios');
+    expect(levels().ayuda.title).toBe('Nivel 2: no encerrarse'); expect(levels().ojos.title).toBe('Nivel 1: aprender con premios');
   });
   it('los premios y el juego son los mismos en los dos niveles (la misma semilla da las mismas comidas con la misma jugada)', () => {
     expect(meanFood((g) => ruleMove(g), 5, 9)).toBe(meanFood((g) => ruleMove(g), 5, 9));

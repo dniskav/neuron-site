@@ -2,6 +2,8 @@
  * El código real que muestra el panel </> de «Enséñale»: se construye con los ejemplos reales
  * del conjunto activo, así que lo que se ve es lo que entrena.
  */
+import { currentLocale, fmtPct, type Locale } from '../i18n/core';
+import { ensenaleText } from '../i18n/ensenale';
 import { css } from '../viz/core/colors';
 import { highlight } from '../viz/highlight';
 import { ALL, EXAM, labelOf } from './ensenale';
@@ -38,7 +40,8 @@ export function newCodeState(): CodeState {
 }
 
 /*SNIP-START*/
-export function buildLines(cs: CodeState): CodeLine[] {
+export function buildLines(cs: CodeState, l: Locale = currentLocale()): CodeLine[] {
+  const T = ensenaleText(l), C = T.code, light = '"' + T.light + '"', dark = '"' + T.dark + '"';
   const L: CodeLine[] = [], k = cs.k, set = k ? ALL.slice(0, k) : [];
   const add = (t: string, o?: Partial<CodeLine>): CodeLine => { const l = { ...(o || {}), t } as CodeLine; L.push(l); return l; };
   const list = (name: string, grp: string, arr: number[][]): void => {
@@ -46,43 +49,43 @@ export function buildLines(cs: CodeState): CodeLine[] {
     const coll = arr.length > LIM && !cs.open[grp as 'ej' | 'ex'];
     arr.forEach((c, i) => {
       add('  ' + cl(c) + ',', { sw: c, grp, i, hid: coll && i >= SHOW });
-      if (coll && i === SHOW - 1) add('  // … y ' + (arr.length - SHOW) + ' más', { more: grp, disp: true });
+      if (coll && i === SHOW - 1) add('  ' + C.andMore(arr.length - SHOW), { more: grp, disp: true });
     });
-    if (arr.length > LIM && cs.open[grp as 'ej' | 'ex']) add('  // mostrar menos', { less: grp, disp: true });
+    if (arr.length > LIM && cs.open[grp as 'ej' | 'ex']) add('  ' + C.showLess, { less: grp, disp: true });
     add('];');
   };
   add('import { NeuronN } from "@dniskav/neuron";'); add('');
-  if (k) { add('// ' + k + ' ejemplos (conjunto «' + k + '»)'); list('ejemplos', 'ej', set); }
-  else add('const ejemplos = [];   // todavía no le has enseñado nada');
+  if (k) { add(C.setComment(k)); list('ejemplos', 'ej', set); }
+  else add('const ejemplos = [];   ' + C.nothingYet);
   add('');
-  add('const neurona = new NeuronN(3);   // 3 entradas: rojo, verde, azul');
-  if (cs.w0) add('neurona.weights = [' + cs.w0.join(', ') + '];   // con estos pesos nace la de esta pantalla');
+  add('const neurona = new NeuronN(3);   ' + C.inputs);
+  if (cs.w0) add('neurona.weights = [' + cs.w0.join(', ') + '];   ' + C.bornWith);
   add('');
-  add('// Aprender: responde y la corrigen (claro = 1, oscuro = 0)');
+  add(C.learn);
   add('for (let repaso = 0; repaso < 40; repaso++)');
   add('  for (const { r, g, b, claro } of ejemplos)');
   add('    neurona.train([r, g, b], claro ? 1 : 0, 0.5);', { m: 'learn' });
   add('');
-  add('// Examen: 12 colores nuevos, solo responde, nada cambia');
+  add(C.exam);
   list('examen', 'ex', EXAM);
   add('let aciertos = 0;');
   add('for (const { r, g, b, claro } of examen) {');
   add('  const p = neurona.predict([r, g, b]);', { m: 'exam' });
-  add('  const respuesta = p > 0.5 ? "claro" : "oscuro";', { m: 'exam' });
-  add('  if ((respuesta === "claro") === claro) aciertos++;');
+  add('  const respuesta = p > 0.5 ? ' + light + ' : ' + dark + ';', { m: 'exam' });
+  add('  if ((respuesta === ' + light + ') === claro) aciertos++;');
   add('}');
-  add('console.log(Math.round(aciertos / 12 * 100) + " %");');
+  add('console.log(Math.round(aciertos / 12 * 100) + "' + fmtPct('', l) + '");');
   if (cs.probe) {
-    add(''); add('// Tu color: se prueba igual, sin corregir');
-    add('const tuyo = neurona.predict([' + cs.probe.map(f2).join(', ') + ']) > 0.5 ? "claro" : "oscuro";', { m: 'probe', sw: cs.probe });
+    add(''); add(C.yours);
+    add('const tuyo = neurona.predict([' + cs.probe.map(f2).join(', ') + ']) > 0.5 ? ' + light + ' : ' + dark + ';', { m: 'probe', sw: cs.probe });
   }
   return L;
 }
 /*SNIP-END*/
 
 /** El texto copiable (sin las líneas «… y N más»). */
-export function rawText(cs: CodeState): string {
-  return buildLines(cs).filter((l) => !l.disp).map((l) => l.t).join('\n');
+export function rawText(cs: CodeState, locale?: Locale): string {
+  return buildLines(cs, locale).filter((l) => !l.disp).map((l) => l.t).join('\n');
 }
 
 /** HTML de unas líneas de código: una por `<span class="ln">`, con el resaltado y la muestra de color. */
@@ -100,29 +103,30 @@ export function renderLines(lines: CodeLine[]): string {
 }
 
 /** HTML del panel de «Enséñale». */
-export function renderCodeHtml(cs: CodeState): string { return renderLines(buildLines(cs)); }
+export function renderCodeHtml(cs: CodeState, l?: Locale): string { return renderLines(buildLines(cs, l)); }
 
 const r4 = (x: number): number => Math.round(x * 10000) / 10000;
 export { r4 };
 
 /*BRAIN-START*/
-export function brainText(k: number | null, w: number[], b: number, verdict: string): string {
+export function brainText(k: number | null, w: number[], b: number, verdict: string, l?: Locale): string {
+  const T = ensenaleText(l), C = T.code;
   return [
     'import { NeuronN } from "@dniskav/neuron";', '',
-    k ? '// Lo que aprendió con el conjunto «' + k + '»' : '// Sin enseñarle nada: estos números son al azar',
+    k ? C.learnedSet(k) : C.random,
     'const aprendido = { pesos: [' + w.map(r4).join(', ') + '], sesgo: ' + r4(b) + ' };', '',
-    '// Ponérselo a una neurona nueva: ya sabe, sin entrenar',
+    C.load,
     'const neurona = new NeuronN(3);',
     'neurona.weights = [...aprendido.pesos];',
     'neurona.bias = aprendido.sesgo;',
-    'neurona.predict([0.90, 0.80, 0.40]) > 0.5 ? "claro" : "oscuro";   // → ' + verdict,
+    'neurona.predict([0.90, 0.80, 0.40]) > 0.5 ? "' + T.light + '" : "' + T.dark + '";   // → ' + verdict,
   ].join('\n');
 }
 /*BRAIN-END*/
 
 /** Veredicto del color de muestra [0.90, 0.80, 0.40] con los números redondeados del panel. */
-export function verdictOf(w: number[], b: number): string {
+export function verdictOf(w: number[], b: number, l?: Locale): string {
   let z = r4(b);
   [0, 1, 2].forEach((j) => { z += r4(w[j]) * [0.9, 0.8, 0.4][j]; });
-  return z > 0 ? 'claro' : 'oscuro';
+  return z > 0 ? ensenaleText(l).light : ensenaleText(l).dark;
 }

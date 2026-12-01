@@ -3,6 +3,8 @@
  * Los textos son funciones de lo que pasó de verdad (`AutoCtx`): los números salen de las partidas reales.
  */
 import { readMs, runScript, type ScriptApi, type ScriptRun, type ScriptStep } from '../viz/script';
+import { currentLocale, fmtDec, fmtPct, type Locale } from '../i18n/core';
+import { snakeUiText } from '../i18n/snake';
 import type { Vision } from './snake';
 
 /** Lo que ha pasado hasta ahora; los textos salen de aquí. */
@@ -48,28 +50,28 @@ export interface AutoApi extends ScriptApi<AutoCtx> {
 }
 
 export const WINDOW = 20;
-/** Una cifra con coma decimal: 12,4. */
-export const num = (x: number | null, d = 1): string => (x === null ? '–' : x.toFixed(d).replace('.', ','));
-const how = (c: AutoCtx): string => {
-  const d = c.last?.death, t = c.last?.trapped, what = d === 'pared' ? 'con la pared' : 'con su cola';
-  return d === 'vueltas' ? 'Dio vueltas sin comer' : d === 'pared' || d === 'cuerpo' ? (t ? 'Se encerró y chocó ' + what : 'Chocó ' + what + ' (tenía salida)') : 'Acabó';
+/** Una cifra con el separador decimal del idioma: 12,4 (en inglés, 12.4). */
+export const num = (x: number | null, d = 1, l: Locale = currentLocale()): string => (x === null ? '–' : fmtDec(x, d, l));
+const how = (c: AutoCtx, l: Locale): string => {
+  const T = snakeUiText(l), d = c.last?.death, t = c.last?.trapped, what = d === 'pared' ? T.wall : T.tail;
+  return d === 'vueltas' ? T.howLoops : d === 'pared' || d === 'cuerpo' ? (t ? T.howTrapped(what) : T.howCrashed(what)) : T.howEnded;
 };
-const eats = (n: number): string => (n === 1 ? '1 comida' : n + ' comidas');
 
-const pct = (x: number | null): string => (x === null ? '–' : Math.round(x * 100) + ' %');
+const pct = (x: number | null, l: Locale): string => (x === null ? '–' : fmtPct(Math.round(x * 100), l));
 
 /** Nivel 1 y nivel 2, uno detrás de otro (corto): primero con sus ojos, luego la misma red con la ayuda que escribió una persona. */
-export function buildScript(): AutoStep[] {
+export function buildScript(l: Locale = currentLocale()): AutoStep[] {
+  const T = snakeUiText(l), A = T.auto;
   return [
-    { act: 'reset', after: () => 'Nivel 1: una serpiente y una red que todavía no sabe nada. Solo recibe un premio (+) cuando come y un castigo (−) cuando choca.', hold: 4200 },
-    { act: 'watch', before: () => 'Primera partida: como no sabe nada, casi todo lo juega al azar…',
-      after: (c) => how(c) + ' con ' + eats(c.last?.food ?? 0) + '.', hold: 2800 },
-    { act: 'train', count: 100, before: () => 'Cien partidas deprisa, con lo que ve con sus ojos…',
-      after: (c) => c.games + ' partidas: come de media ' + num(c.mean20) + '. Al final se encierra sola: no sabe cuánto sitio le queda (' + pct(c.trapped) + ' de las últimas murió encerrada).', hold: 4600 },
-    { act: 'vision', to: 'ayuda', before: () => 'Nivel 2: una persona escribe código que cuenta cuánto sitio queda tras cada jugada y se lo da a la red…',
-      after: () => 'Red nueva, vacía, con 3 entradas más: «¿cabe si giro a la izquierda / sigo recto / giro a la derecha?». Esas 3 las calcula una persona; la red no.', hold: 4600 },
-    { act: 'train', count: 100, before: () => 'Otras cien partidas, ahora con ayuda…',
-      after: (c) => c.games + ' partidas: come de media ' + num(c.mean20) + ' (con solo sus ojos: ' + num(c.eyesMean) + '), y sin tirar el dado ' + num(c.skill, 0) + ' (sus ojos: ' + num(c.eyesSkill, 0) + '). La regla escrita a mano con la misma ayuda come ' + num(c.ruleHelp, 0) + '. La idea de contar el sitio la puso una persona; la red aprendió cuándo fiarse de ella. ', hold: 0, link: true },
+    { act: 'reset', after: () => A.reset, hold: 4200 },
+    { act: 'watch', before: () => A.first,
+      after: (c) => A.firstAfter(how(c, l), T.eats(c.last?.food ?? 0)), hold: 2800 },
+    { act: 'train', count: 100, before: () => A.hundred,
+      after: (c) => A.hundredAfter(c.games, num(c.mean20, 1, l), pct(c.trapped, l)), hold: 4600 },
+    { act: 'vision', to: 'ayuda', before: () => A.level2,
+      after: () => A.level2After, hold: 4600 },
+    { act: 'train', count: 100, before: () => A.again,
+      after: (c) => A.againAfter(c.games, num(c.mean20, 1, l), num(c.eyesMean, 1, l), num(c.skill, 0, l), num(c.eyesSkill, 0, l), num(c.ruleHelp, 0, l)), hold: 0, link: true },
   ];
 }
 
