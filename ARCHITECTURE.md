@@ -34,7 +34,7 @@ src/
     script.ts                 ejecutor genérico de guiones («Míralo solo»)
     Celebration.ts, Flask.ts (solo lo usa la pantalla aparcada Colores), Guide.ts (halo dorado y botón «?»), HeaderFit.ts (menú compacto medido), Pager.ts, highlight.ts (resaltado TS)
   data/                       conjuntos de colores, examen y semillas (deterministas, idénticos al prototipo)
-  i18n/                       es (por defecto, sin prefijo), en, pt y fr: core.ts (idioma, números, rutas) y un diccionario por zona; en .astro se pasa el idioma, en el navegador sale de <html lang>
+  i18n/                       en (por defecto, sin prefijo), es, pt y fr; la elección se guarda en localStorage: core.ts (idioma, números, rutas) y un diccionario por zona; en .astro se pasa el idioma, en el navegador sale de <html lang>
 public/llms.txt, robots.txt
 public/__ref/prototype.html   copia del prototipo SOLO para comparar en desarrollo (/__ref/prototype.html); la integración `strip-ref` de astro.config.mjs la borra de dist/ al construir
 reference/prototype-v3.html   diseño congelado (no se despliega)
