@@ -5,6 +5,12 @@ import LangSwitch from '../components/ui/LangSwitch.astro';
 import { LOCALES, DEFAULT_LOCALE, LANG_KEY, localePath, toLocale } from '../i18n/core';
 import { layoutText } from '../i18n/layout';
 
+interface Props {
+  /** `false` en /en/: quien abre ese enlace pide inglés, así que no se le lleva a su idioma guardado. */
+  followSaved?: boolean;
+}
+
+const { followSaved = true } = Astro.props;
 const locale = toLocale(Astro.currentLocale);
 const T = layoutText(locale);
 const base = import.meta.env.BASE_URL;
@@ -27,11 +33,12 @@ const jsonLd = {
 <html lang={locale}>
   <head>
     <meta charset="utf-8" />
-    {locale === DEFAULT_LOCALE && <script is:inline set:html={goToSaved} />}
+    {followSaved && locale === DEFAULT_LOCALE && <script is:inline set:html={goToSaved} />}
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{T.title}</title>
     <meta name="description" content={T.description} />
     <meta name="color-scheme" content="dark" />
+    <link rel="canonical" href={alternate(locale)} />
     {LOCALES.map((l) => <link rel="alternate" hreflang={l} href={alternate(l)} />)}
     <link rel="alternate" hreflang="x-default" href={alternate(DEFAULT_LOCALE)} />
     <link rel="alternate" type="text/markdown" href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/llms.txt`} />
