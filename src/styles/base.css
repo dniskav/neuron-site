@@ -93,3 +93,14 @@ header.compact .menu a .n{opacity:1;font-size:11px}
   .rv{opacity:1;transform:none;filter:none}
   main{scroll-behavior:auto}
 }
+
+/* selector de idioma */
+.lang{flex:none;position:relative;margin-left:8px;font-family:var(--mono);font-size:11px}
+.lang summary{list-style:none;cursor:pointer;display:grid;place-items:center;width:30px;height:30px;border:1px solid var(--line);border-radius:50%;background:#ffffff08;color:var(--mute)}
+.lang summary::-webkit-details-marker{display:none}
+.lang summary:hover,.lang[open] summary{color:var(--gold-hi);border-color:#c9a22799}
+.lang ul{position:absolute;right:0;top:calc(100% + 8px);margin:0;padding:4px;list-style:none;min-width:130px;border:1px solid var(--line);border-radius:12px;background:#121214}
+.lang a{display:block;padding:9px 12px;border-radius:8px;font-family:var(--sans);font-size:14px;color:var(--mute)}
+.lang a:hover{color:var(--fg);background:#ffffff0d}
+.lang a[aria-current="true"]{color:var(--gold-hi)}
+@media (max-width:640px){.lang{margin-left:6px}.lang summary{width:28px;height:28px}}

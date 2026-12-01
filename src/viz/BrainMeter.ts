@@ -1,3 +1,5 @@
+import { currentLocale, fmtInt, type Locale } from '../i18n/core';
+import { sharedText } from '../i18n/shared';
 import { glow } from './core/canvas';
 import { mix } from './core/colors';
 import { BH, BW, X0, X1, YBOT, YTOP, brainPath, cutPath, sectionPath, stemPath, sulciPath } from './brainShape';
@@ -35,9 +37,12 @@ export function fillOf(travel: number, scale: number): number {
   return 1 - Math.exp(-Math.max(0, travel) / scale);
 }
 
-/** Un número con punto de miles, como se escribe en español: 1234 → «1.234». */
-export function fmtCount(n: number): string {
-  return String(Math.max(0, Math.floor(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+/**
+ * Un recuento (entero, nunca negativo) con el separador de miles del idioma: en español 1234 → «1.234».
+ * El segundo argumento admite un número solo para que siga valiendo `.map(fmtCount)` (se ignora).
+ */
+export function fmtCount(n: number, l?: Locale | number): string {
+  return fmtInt(Math.max(0, Math.floor(n)), typeof l === 'string' ? l : currentLocale());
 }
 
 /** Cuántas neuronas tiene el modelo real (todas las capas): una `NeuronN` es 1; `NetworkN([3, 8, 1])` son 9. */
@@ -201,7 +206,7 @@ export class BrainMeter {
     ctx.fillText(num, 100, y);
     ctx.font = '500 ' + sub.toFixed(1) + 'px ' + font;
     ctx.fillStyle = steps === 0 ? 'rgba(242,239,230,.4)' : 'rgba(242,239,230,.85)';
-    ctx.fillText(steps === 1 ? 'ajuste' : 'ajustes', 100, y + size * 0.5 + sub * 0.62 + 2);
+    ctx.fillText(sharedText().meter.word(steps), 100, y + size * 0.5 + sub * 0.62 + 2);
     ctx.shadowBlur = 0;
     ctx.restore();
   }

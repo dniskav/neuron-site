@@ -18,6 +18,8 @@
  */
 import { Adam, NetworkN, linear, seededRandom, setRandom, sigmoid, tanh } from '@dniskav/neuron';
 import { mulberry32 } from '../viz/core/rng';
+import type { Locale } from '../i18n/core';
+import { paletaText } from '../i18n/paleta';
 
 /** Mitad del ancho de la paleta (campo de 0 a 1): la bola se atrapa si cae a menos de esto del centro de la paleta. */
 export const HW = 0.1;
@@ -32,9 +34,10 @@ export const REBOUND_SEED = 4177;
 export type Kind = 'solo' | 'equipo';
 export const KINDS: Kind[] = ['solo', 'equipo'];
 
-/** Entradas con nombre (las etiquetas del dibujo y del código). */
-export const INPUT_NAMES = ['dónde está', 'inclinación', 'altura'];
-export const IN_N = INPUT_NAMES.length;
+/** Entradas con nombre (las etiquetas del dibujo y del panel del cerebro), en el idioma que se pida. */
+export const inputNames = (l?: Locale): string[] => paletaText(l).inputs;
+/** Cuántas entradas ve la red: dónde está, inclinación y altura. */
+export const IN_N = 3;
 export const LR: Record<Kind, number> = { solo: 0.01, equipo: 0.003 };
 /** Pasadas por «repaso». */
 export const PASSES: Record<Kind, number> = { solo: 20, equipo: 100 };
@@ -271,36 +274,21 @@ export const TEAM: Team = { curve: true, bounded: true };
 /** Las funciones de activación (por nombre, tal como aparecen en el código) de cada capa del equipo. */
 export const teamActNames = (t: Team): [string, string] => [t.curve ? 'tanh' : 'linear', t.bounded ? 'sigmoid' : 'linear'];
 
-/** Rótulos de los dos interruptores (sin jerga) y su texto corto de estado, con lo medido en experiments/paleta/RESULTADOS.md. */
-export const CURVE_LABEL = (on: boolean): string => 'Las del medio se doblan: ' + (on ? 'sí' : 'no');
-export const BOUND_LABEL = (on: boolean): string => 'Final dentro del campo: ' + (on ? 'sí' : 'no');
-export const WALLS_LABEL = (on: boolean): string => 'Paredes: ' + (on ? 'sí' : 'no');
-export const wallsExplain = (on: boolean): string => on
-  ? 'Sí: la bola rebota en los lados, con un pequeño error de ángulo en cada rebote.'
-  : 'No: la bola solo baja en línea recta; solo valen las caídas que no tocan los lados.';
+/** Rótulos de los dos interruptores (sin jerga) y su texto corto de estado, con lo medido en experiments/paleta/RESULTADOS.md. Los textos viven en `i18n/paleta.ts`. */
+export const CURVE_LABEL = (on: boolean, l?: Locale): string => paletaText(l).toggles.curve(on);
+export const BOUND_LABEL = (on: boolean, l?: Locale): string => paletaText(l).toggles.bound(on);
+export const WALLS_LABEL = (on: boolean, l?: Locale): string => paletaText(l).toggles.walls(on);
+export const wallsExplain = (on: boolean, l?: Locale): string => paletaText(l).toggles.wallsExplain(on);
 /** «Bloque»: un obstáculo que la red no ve. Lo que se dice aquí es lo medido en experiments/paleta/RESULTADOS.md (sección 7). */
-export const BLOCK_LABEL = (on: boolean): string => 'Bloque: ' + (on ? 'sí' : 'no');
-export const blockExplain = (on: boolean): string => on
-  ? 'Sí: la red no ve el bloque; cuando la bola rebota en él, vuelve a mirar y corrige.'
-  : 'No: nada desvía la bola; cada bajada empieza en el techo.';
+export const BLOCK_LABEL = (on: boolean, l?: Locale): string => paletaText(l).toggles.block(on);
+export const blockExplain = (on: boolean, l?: Locale): string => paletaText(l).toggles.blockExplain(on);
 /** «Juego continuo»: devolver la bola con la paleta y rebotar en el techo van juntos (el uno sin el otro no tiene sentido). */
-export const CONT_LABEL = (on: boolean): string => 'Juego continuo: ' + (on ? 'sí' : 'no');
-export const contExplain = (on: boolean): string => on
-  ? 'Sí: la paleta devuelve la bola, rebota en el techo y vuelve a bajar, sin parar. Solo se acaba cuando la paleta falla.'
-  : 'No: cada bola cae desde el techo; después se lanza una nueva.';
+export const CONT_LABEL = (on: boolean, l?: Locale): string => paletaText(l).toggles.cont(on);
+export const contExplain = (on: boolean, l?: Locale): string => paletaText(l).toggles.contExplain(on);
 /** El interruptor único mueve a la vez techo y rebote en la paleta. */
 export const rulesOf = (walls: boolean, continuous: boolean, block = false): Rules => ({ walls, ceiling: continuous, rebound: continuous, block });
-export function curveExplain(on: boolean, walls: boolean): string {
-  if (on) return 'Sí: cada una dobla su respuesta en curva; juntas pueden seguir el zigzag del rebote.';
-  return walls
-    ? 'No: sin doblarse, ocho neuronas juntas valen lo mismo que una recta: con paredes falla como la neurona sola.'
-    : 'No: sin doblarse, ocho juntas valen una recta. Sin paredes basta y acierta; con paredes fallaría.';
-}
-export function boundExplain(on: boolean): string {
-  return on
-    ? 'Sí: su respuesta queda entre 0 y 1, el ancho del campo; nunca dice que cae fuera. Aprende algo más lento al empezar.'
-    : 'No: puede decir que cae un poco fuera del campo; aprende algo antes y acierta casi igual.';
-}
+export const curveExplain = (on: boolean, walls: boolean, l?: Locale): string => paletaText(l).toggles.curveExplain(on, walls);
+export const boundExplain = (on: boolean, l?: Locale): string => paletaText(l).toggles.boundExplain(on);
 
 /** Red nueva (nace siempre con los mismos pesos). */
 export function newModel(kind: Kind, team: Team = TEAM): NetworkN {

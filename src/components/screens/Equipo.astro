@@ -1,10 +1,11 @@
 ---
 import '../../styles/lab.css';
 import '../../styles/equipo.css';
-import { EXAM, KS, NTRAIN, TRAIN, kName } from '../../data/equipo';
+import { EXAM, KS, NTRAIN, TRAIN, computeTeamCmp, kName } from '../../data/equipo';
 import { newTeamCodeState, renderCodeHtml } from '../../data/equipoCode';
 import { cmpPhrase, cmpRowInner } from '../ui/TeamBrainPanel';
-import { computeTeamCmp } from '../../data/equipo';
+import { toLocale } from '../../i18n/core';
+import { equipoText } from '../../i18n/equipo';
 import ActionButton from '../ui/ActionButton.astro';
 import ActionRow from '../ui/ActionRow.astro';
 import BrainMeter from '../ui/BrainMeter.astro';
@@ -15,61 +16,63 @@ import ExamStrip from '../ui/ExamStrip.astro';
 import Jars from '../ui/Jars.astro';
 import LearningCurve from '../ui/LearningCurve.astro';
 
+const locale = toLocale(Astro.currentLocale);
+const T = equipoText(locale);
 const cmp = computeTeamCmp();
-const codeHtml = renderCodeHtml(newTeamCodeState());
+const codeHtml = renderCodeHtml(newTeamCodeState(), locale);
 
-const jarTitles = Object.fromEntries(KS.map((k) => [k, kName(k)]));
+const jarTitles = Object.fromEntries(KS.map((k) => [k, kName(k, locale)]));
 ---
 <section id="equipo" aria-labelledby="t-equipo">
   <div class="ehead">
-    <p class="eyebrow rv" style="--d:0">04 · en equipo</p>
-    <h2 id="t-equipo" class="rv" style="--d:1">Ni claro ni oscuro</h2>
-    <p class="sub rv" style="--d:2">En Enséñale, una neurona sola bastaba para claro y oscuro. Ahora la pregunta es otra: ¿es un color intermedio? Una neurona sola solo sabe hacer un corte recto y no puede quedarse con lo de en medio. ¿Y un equipo?</p>
+    <p class="eyebrow rv" style="--d:0">{T.eyebrow}</p>
+    <h2 id="t-equipo" class="rv" style="--d:1">{T.title}</h2>
+    <p class="sub rv" style="--d:2">{T.sub}</p>
   </div>
   <div class="elab">
     <div class="esets rv" style="--d:3">
-      <p class="elabel">Tamaño del equipo</p>
-      <ActionRow class="qteam" label="Cuántas neuronas tiene el equipo">
-        <ActionButton id="qminus" aria-label="Quitar una neurona" disabled>− neurona</ActionButton>
-        <output class="qcount" id="qcount" for="qminus qplus">{kName(1)}</output>
-        <ActionButton id="qplus" aria-label="Añadir una neurona">+ neurona</ActionButton>
+      <p class="elabel">{T.sizeLabel}</p>
+      <ActionRow class="qteam" label={T.sizeGroup}>
+        <ActionButton id="qminus" aria-label={T.removeLabel} disabled>{T.remove}</ActionButton>
+        <output class="qcount" id="qcount" for="qminus qplus">{kName(1, locale)}</output>
+        <ActionButton id="qplus" aria-label={T.addLabel}>{T.add}</ActionButton>
       </ActionRow>
-      <ActionButton variant="go" id="qgo">Enséñale</ActionButton>
-      <ActionButton variant="ghost" id="q0">Examinar sin enseñarle</ActionButton>
-      <p class="elabel plab">{NTRAIN} colores para aprender</p>
-      <ColorDots id="qdots" colors={TRAIN} label="Los 60 colores con los que aprende: un tercio oscuros, un tercio intermedios y un tercio claros" />
-      <p class="elabel plab">O prueba un color tuyo</p>
+      <ActionButton variant="go" id="qgo">{T.teach}</ActionButton>
+      <ActionButton variant="ghost" id="q0">{T.examUntaught}</ActionButton>
+      <p class="elabel plab">{T.toLearn(NTRAIN)}</p>
+      <ColorDots id="qdots" colors={TRAIN} label={T.dotsLabel} />
+      <p class="elabel plab">{T.ownColor}</p>
       <ColorPicker prefix="q" />
-      <p class="enote" id="qnote">Estas neuronas son de verdad: aprenden con <b>@dniskav/neuron</b>.</p>
+      <p class="enote" id="qnote" set:html={T.noteHtml}></p>
     </div>
     <div class="emid rv" style="--d:4">
       <div class="ecv">
-        <CodeBrainDock prefix="q" codeHtml={codeHtml} brainLabel="Lo que aprendió el equipo">
-        <p class="bhead" id="qbhead">Todo lo que sabe cabe en 4 números</p>
+        <CodeBrainDock prefix="q" codeHtml={codeHtml} brainLabel={T.brainLabel}>
+        <p class="bhead" id="qbhead">{T.brainHead(4)}</p>
         <p class="bnote" id="qbnote"></p>
         <div id="qbgroups"></div>
-        <p class="bsec">Compáralos</p>
-        <div class="crows" id="qcrows" role="group" aria-label="Lo aprendido con 1, 2 y 3 neuronas">
+        <p class="bsec">{T.compare}</p>
+        <div class="crows" id="qcrows" role="group" aria-label={T.compareGroup}>
           {KS.map((k) => (
-            <button type="button" class="crow" data-k={k} aria-pressed="false" title={`${kName(k)}: ${cmp[k].pct} % de aciertos`} aria-label={`${kName(k)}: ${cmp[k].pct} % de aciertos. Ver su código.`} set:html={cmpRowInner(k, cmp[k])}></button>
+            <button type="button" class="crow" data-k={k} aria-pressed="false" title={T.jarTitle(kName(k, locale), cmp[k].pct)} aria-label={T.seeItsCode(T.jarTitle(kName(k, locale), cmp[k].pct))} set:html={cmpRowInner(k, cmp[k], locale)}></button>
           ))}
         </div>
-        <p class="bphrase" id="qbphrase">{cmpPhrase(cmp)}</p>
+        <p class="bphrase" id="qbphrase">{cmpPhrase(cmp, locale)}</p>
         <pre class="ccode" id="qbcode"></pre>
         </CodeBrainDock>
-        <canvas id="qneuron" role="img" aria-label="Una red real: tres entradas, rojo, verde y azul, llegan a las neuronas del equipo; la última decide y tiene una sola salida, intermedio o no. Al aprender, después de responder llega la corrección y las conexiones cambian de grosor; en el examen solo responde."></canvas>
+        <canvas id="qneuron" role="img" aria-label={T.canvas}></canvas>
       </div>
-      <p class="eleg" id="qeleg"><span id="qlg-a"><b>Aprender:</b> responde y la <i>corrigen</i>.</span> <span id="qlg-e"><b>Examen:</b> solo responde.</span><br />Más grueso = cuenta más · cortado = resta.<br />Cada neurona se llena con lo que le llega. Si pasa su línea dorada, se enciende y avisa a la siguiente.</p>
-      <p class="estatus" id="qstatus">Equipo nuevo: {kName(1)} · pulsa «Enséñale»</p>
-      <p class="exlab">Examen: 12 colores nuevos · ¿intermedio?</p>
+      <p class="eleg" id="qeleg"><span id="qlg-a" set:html={T.legendLearnHtml}></span> <span id="qlg-e" set:html={T.legendExamHtml}></span><br />{T.legendThick}<br />{T.legendLine}</p>
+      <p class="estatus" id="qstatus">{T.statusFresh(kName(1, locale))}</p>
+      <p class="exlab">{T.examLabel}</p>
       <ExamStrip id="qexam" colors={EXAM} />
     </div>
     <div class="eside rv" style="--d:5">
-      <BrainMeter id="qmeter" label="Cerebro con una sección por neurona, vacío: todavía no han aprendido nada" />
+      <BrainMeter id="qmeter" label={T.meterLabel} />
       <p class="ephrase" id="qphrase"></p>
-      <LearningCurve id="qcurve" class="ecurve" label="Curva de aprendizaje: cuánto se equivoca en los 60 colores, repaso a repaso" />
+      <LearningCurve id="qcurve" class="ecurve" label={T.curveLabel} />
       <p class="ecap" id="qcap" aria-live="off"></p>
-      <p class="jarlab">Comparar · neuronas y aciertos</p>
+      <p class="jarlab">{T.jarsLabel}</p>
       <Jars id="qjars" keys={KS} titles={jarTitles} />
     </div>
   </div>

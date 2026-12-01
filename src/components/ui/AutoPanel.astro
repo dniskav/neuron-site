@@ -1,8 +1,12 @@
 ---
 /** El botón «Míralo solo» y el rótulo de cada paso (se manejan con `AutoMode`). Ids: {p}auto y {p}cap. Con `cap`, solo el botón. */
+import { toLocale } from '../../i18n/core';
+import { sharedText } from '../../i18n/shared';
 interface Props { prefix: string; part: 'button' | 'caption' }
+const locale = toLocale(Astro.currentLocale);
+const T = sharedText(locale).auto;
 const { prefix: p, part } = Astro.props as Props;
 ---
 {part === 'button'
-  ? <button class="nauto" id={p + 'auto'} type="button" aria-pressed="false" title="La pantalla se enseña sola, paso a paso">▶ Míralo solo</button>
+  ? <button class="nauto" id={p + 'auto'} type="button" aria-pressed="false" title={T.title}>{T.watch}</button>
   : <p class="nautocap" id={p + 'cap'} hidden></p>}

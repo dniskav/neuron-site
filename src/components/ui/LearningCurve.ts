@@ -4,6 +4,8 @@
  * máximo), las líneas de referencia y, si la red ya no mejora, la franja de «meseta». Los datos y la regla de la meseta viven en
  * `viz/learningCurve.ts` (TS puro); aquí solo se dibuja. Con «menos movimiento» no cambia nada: ya es un dibujo quieto.
  */
+import type { Locale } from '../../i18n/core';
+import { sharedText } from '../../i18n/shared';
 import { createLoop, type Loop } from '../../viz/core/loop';
 import { font, rrect } from '../../viz/core/canvas';
 import { curvePoints, type CurveHistory, type Plateau } from '../../viz/learningCurve';
@@ -32,7 +34,9 @@ export interface CurveView {
   aria?: () => string;
 }
 /** La frase de la meseta, igual en todas las pantallas (cada una añade, si es verdad, un consejo). */
-export const FLAT_MESSAGE = 'Ya casi no mejora: ha llegado a lo máximo que puede con lo que ve.';
+export const flatMessage = (l?: Locale): string => sharedText(l).curve.flatMessage;
+/** En el idioma de la página (este módulo solo se carga en el navegador). */
+export const FLAT_MESSAGE = flatMessage();
 const BLUE = '106,167,255', GOLD = '255,224,138', BAND = '236,232,220';
 const STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
 
@@ -62,7 +66,7 @@ export function drawLearningCurve(ctx: CanvasRenderingContext2D, w: number, h: n
     const x0 = X(Math.max(0, pl.from - 1));
     ctx.fillStyle = 'rgba(' + BAND + ',.09)'; ctx.fillRect(x0, top - 1, w - x0, base - top + 2);
     ctx.strokeStyle = 'rgba(' + BAND + ',.5)'; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(x0, top - 1); ctx.lineTo(x0, base + 1); ctx.stroke(); ctx.setLineDash([]);
-    ctx.font = font(9); ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = 'rgba(' + BAND + ',.95)'; ctx.fillText(v.flatLabel ?? 'meseta', x0 + 3, top);
+    ctx.font = font(9); ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = 'rgba(' + BAND + ',.95)'; ctx.fillText(v.flatLabel ?? sharedText().curve.flatLabel, x0 + 3, top);
   }
   if (v.yLabel) { const left = v.yLabelAt === 'left'; ctx.font = font(8.5); ctx.textAlign = left ? 'left' : 'right'; ctx.textBaseline = 'top'; ctx.fillStyle = 'rgba(141,137,125,.95)'; ctx.fillText(v.yLabel(), left ? 3 : w - 4, top); }
   /* lo plegado: de su mínimo a su máximo; lo suelto: un punto por intento, muy tenue */

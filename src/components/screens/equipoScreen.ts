@@ -12,10 +12,12 @@
  */
 import type { NetworkN } from '@dniskav/neuron';
 import {
-  BRAIN_SCALE, CHUNK, EPOCHS, EXAM, FULLN, KS, LR, NTRAIN, TAGFULL, TAGSHORT, TRAIN,
+  BRAIN_SCALE, CHUNK, EPOCHS, EXAM, FULLN, KS, LR, NTRAIN, TRAIN,
   PLATEAU, kName, labelOf, newTeam, passError, specTags, trainPass, type SpecTag,
 } from '../../data/equipo';
 import { newTeamCodeState, rawText, renderCodeHtml, type TeamCodeState } from '../../data/equipoCode';
+import { fmtDec } from '../../i18n/core';
+import { equipoText } from '../../i18n/equipo';
 import { font, rrect } from '../../viz/core/canvas';
 import { hexRgb } from '../../viz/core/colors';
 import { createLoop } from '../../viz/core/loop';
@@ -62,6 +64,7 @@ const hue = (j: number, a: number): string => 'rgba(' + TEAM_HUE[j].join(',') + 
 /** Cómo se ve cada neurona del equipo (las del medio y la que decide). */
 function viewOptions(k: number): (layer: number, neuron: number, last: boolean) => NeuronViewOptions {
   const thick = (big: boolean) => (w: number | null): number => (w === null ? 4 : (big ? 1.6 : 1.3) + (big ? 9 : 7) * Math.sqrt(Math.min(1, Math.abs(w) / WMAX)));
+  const T = equipoText();
   return (_l, n, last) => ({
     thick: thick(last && k === 1),
     phase: last ? 0 : 1.7 * (n + 1),
@@ -72,11 +75,12 @@ function viewOptions(k: number): (layer: number, neuron: number, last: boolean) 
     lineLabel: last,
     bulb: last,
     labelGap: 10,
-    vocab: { origin: 'color', neg: '', threshold: 'a partir de aquí: sí', high: 'intermedio', low: 'no', was: 'era', idle: '¿intermedio?', wasHigh: 'era intermedio', wasLow: 'no era intermedio' },
+    vocab: { ...T.vocab, neg: '' },
   });
 }
 
 export function startEquipo(): void {
+  const tx = equipoText();
   const reduced = reducedMotion();
   const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
   const cv = $<HTMLCanvasElement>('qneuron'), fcv = $<HTMLCanvasElement>('qmeter'), sec = $('equipo');
@@ -94,8 +98,8 @@ export function startEquipo(): void {
   /* la curva: cuánto se equivoca el equipo en los 60 colores que ve, tras cada repaso (de `predict`, no de mentira) */
   const curve = new CurveHistory(), capEl = $('qcap');
   const flatNow = (): boolean => !!plateau(curve.recent, 0, PLATEAU)?.flat;
-  const num3 = (x: number): string => x.toFixed(3).replace('.', ',');
-  const capText = (): string => (flatNow() ? FLAT_MESSAGE + ' Sigue ajustándose, pero el error ya no baja.' + (K === 1 ? ' Prueba con más neuronas.' : '') : curve.total ? 'Cuánto se equivoca en los ' + NTRAIN + ' colores, repaso a repaso: ' + num3(curve.recent[curve.recent.length - 1]) : '');
+  const num3 = (x: number): string => fmtDec(x, 3);
+  const capText = (): string => (flatNow() ? FLAT_MESSAGE + ' ' + tx.plateauMore + (K === 1 ? ' ' + tx.tryMore : '') : curve.total ? tx.curveCap(NTRAIN, num3(curve.recent[curve.recent.length - 1])) : '');
   const paintCurve = (): void => { capEl.textContent = capText(); curveLoop.redraw(); };
   meter.setModel(st.net); meter.track(nv.observed, BRAIN_SCALE);
 
@@ -108,10 +112,10 @@ export function startEquipo(): void {
   // ---------- interfaz ----------
   const setStatus = (t: string): void => nar.status(t), say = (t: string): void => nar.say(t);
   function setLeg(m: 'learn' | 'exam'): void { legEl.className = 'eleg m-' + m; code.mode(m); }
-  function setJar(k: number, pct: number): void { jars.set(k, pct, kName(k) + ': ' + pct + ' % de aciertos'); }
+  function setJar(k: number, pct: number): void { jars.set(k, pct, tx.jarTitle(kName(k), pct)); }
   function setUI(): void {
     countEl.textContent = kName(K);
-    cv.setAttribute('aria-label', 'Una red real: tres entradas, rojo, verde y azul' + (K === 1 ? ', una sola neurona' : ', ' + K + ' neuronas en el medio y una neurona que decide') + ' y una sola salida, intermedio o no. Al aprender, después de responder llega la corrección y las conexiones cambian de grosor; en el examen solo responde.');
+    cv.setAttribute('aria-label', tx.netAria(K));
     minus.disabled = K <= KS[0]; plus.disabled = K >= KS[KS.length - 1];
     jars.highlight(K);
   }
@@ -136,8 +140,8 @@ export function startEquipo(): void {
   function setK(k: number): void {
     k = Math.max(KS[0], Math.min(KS[KS.length - 1], k));
     fresh(k);
-    setStatus('Equipo nuevo: ' + kName(k) + ' · pulsa «Enséñale»');
-    say('Ahora hay ' + kName(k) + '.');
+    setStatus(tx.statusFresh(kName(k)));
+    say(tx.sayTeam(kName(k)));
   }
   function start(trainIt: boolean): void {
     fresh(K);
@@ -146,16 +150,16 @@ export function startEquipo(): void {
     code.reset({ k, trained: trainIt });
     setLeg(trainIt ? 'learn' : 'exam');
     lastView().ripple(false);
-    say(trainIt ? 'Equipo nuevo, ' + kName(k) + '. Le enseñas ' + NTRAIN + ' colores.' : 'Equipo nuevo, sin enseñarle nada.');
+    say(trainIt ? tx.sayNewTrain(kName(k), NTRAIN) : tx.sayNewUntaught);
     if (reduced) { instant(); return; }
-    if (!trainIt) { setStatus('Equipo nuevo, sin enseñarle nada'); beginExam(); }
-    else { st.phase = 'feed'; setStatus('Equipo nuevo · aprendiendo… 0/' + NTRAIN); }
+    if (!trainIt) { setStatus(tx.statusUntaught); beginExam(); }
+    else { st.phase = 'feed'; setStatus(tx.statusLearning(0, NTRAIN)); }
   }
   function beginExam(): void {
     nv.neurons.forEach((v) => v.sync(false));
     code.cur(null);
     st.phase = 'exam'; st.eidx = 0; st.et = 0.6; st.done = 0; st.correct = 0; st.yes = 0; setLeg('exam');
-    setStatus(st.trained ? 'Examen · ¿intermedio? Solo responde, no cambia' : 'Examen sin haberle enseñado · ¿intermedio?');
+    setStatus(st.trained ? tx.statusExam : tx.statusExamUntaught);
   }
   function launch(kind: Item['kind'], col: number[], i: number, d: Dur): void {
     code.cur(kind === 'train' ? 'ej' : 'ex', i);
@@ -167,21 +171,21 @@ export function startEquipo(): void {
   function phraseFor(k: number, pct: number, tags: SpecTag[], sc: { ok: number; yes: number }): { m: string; extra: string } {
     let m = '', extra = '';
     if (!st.trained) {
-      m = sc.yes === 0 ? 'Sin enseñarle nada, ' + (k === 1 ? 'dice «no» a todos los colores.' : 'el equipo dice «no» a todos los colores.') : 'Sin enseñarle nada, responde sin criterio: dice «intermedio» a ' + sc.yes + ' de 12.';
-      extra = 'No vio ningún ejemplo. Decir «no» a todo ya acierta 8 de 12.';
+      m = sc.yes === 0 ? tx.untaughtNone(k) : tx.untaughtSome(sc.yes);
+      extra = tx.untaughtExtra;
     } else if (k === 1) {
-      m = sc.yes === 0 ? 'Una sola neurona solo traza una línea: no puede aislar el medio. Lo mejor que encuentra es decir «no» a todo y acertar ' + st.correct + ' de 12.' : 'Una sola neurona solo traza una línea: se atasca en un ' + pct + ' %.';
-      extra = 'Vio ' + NTRAIN + ' colores, ' + EPOCHS + ' veces cada uno. Decir «no» a todo ya acierta 8 de 12. Su cerebro se llena porque ha cambiado mucho, pero cambiar no es acertar.';
+      m = sc.yes === 0 ? tx.singleNone(st.correct) : tx.singleStuck(pct);
+      extra = tx.singleExtra(NTRAIN, EPOCHS);
     } else {
       let io = -1, ic = -1;
       const fw = st.net.layers[1].neurons[0].weights;
       tags.forEach((t, j) => { if (t.tag === 'osc' && io < 0) io = j; if (t.tag === 'cla' && ic < 0) ic = j; });
       if (pct >= 90 && io >= 0 && ic >= 0 && fw[io] < 0 && fw[ic] < 0) {
-        m = 'Una neurona vigila lo oscuro y otra lo claro. La que decide dice «intermedio» cuando ninguna de las dos se enciende.';
-        tags.forEach((t, j) => { if (j !== io && j !== ic) m += ' ' + (t.tag === 'none' ? 'La neurona ' + (j + 1) + ' no tiene especialidad clara.' : 'La neurona ' + (j + 1) + ' ayuda: ' + TAGFULL[t.tag] + '.'); });
-      } else if (pct >= 90) m = 'Las neuronas se reparten el trabajo y juntas aciertan lo que una sola no podía.';
-      else m = 'Con este equipo aún se equivoca: llega a ' + pct + ' %.';
-      extra = tags.map((t, j) => 'Neurona ' + (j + 1) + ': ' + TAGFULL[t.tag]).join(' · ');
+        m = tx.split;
+        tags.forEach((t, j) => { if (j !== io && j !== ic) m += ' ' + (t.tag === 'none' ? tx.noSpecialty(j + 1) : tx.helps(j + 1, tx.tagFull[t.tag])); });
+      } else if (pct >= 90) m = tx.shared;
+      else m = tx.stillWrong(pct);
+      extra = tags.map((t, j) => tx.neuronTag(j + 1, tx.tagFull[t.tag])).join(' · ');
     }
     return { m, extra };
   }
@@ -194,8 +198,8 @@ export function startEquipo(): void {
     if (st.trained) { results[k] = pct; setJar(k, pct); }
     const p = phraseFor(k, pct, tags, sc);
     nar.phrase(p.m, p.extra);
-    setStatus('Examen terminado · ' + st.correct + ' de 12');
-    say('Acertó ' + st.correct + ' de 12, un ' + pct + ' por ciento. ' + p.m + ' ' + (tags.length ? p.extra : ''));
+    setStatus(tx.statusDone(st.correct));
+    say(tx.sayDone(st.correct, pct, p.m) + ' ' + (tags.length ? p.extra : ''));
   }
   function instant(): void {
     if (st.trained) { for (let i = 0; i < EPOCHS; i++) { trainPass(st.net); curve.add(passError(st.net)); } paintCurve(); }
@@ -235,7 +239,7 @@ export function startEquipo(): void {
       /* llega la corrección: cada neurona ajusta cuánto cuenta cada entrada (pesos y sesgo) */
       it.deltas = nv.observed.train(it.c, [labelOf(it.c)], LR);
       st.seen++;
-      setStatus('Equipo nuevo · aprendiendo… ' + st.seen + '/' + NTRAIN);
+      setStatus(tx.statusLearning(st.seen, NTRAIN));
       it.stage = 'back'; it.t = 0;
     }
   }
@@ -265,13 +269,13 @@ export function startEquipo(): void {
 
   // ---------- probar un color ----------
   function probeSay(it: { c: number[]; a: number; ok: boolean }): void {
-    const rule = labelOf(it.c) ? 'intermedio' : 'no intermedio', she = it.a ? 'intermedio' : 'no intermedio';
-    const t = 'Tú dirías: ' + rule + ' · ' + (K === 1 ? 'Ella dice: ' : 'El equipo dice: ') + she + (it.ok ? ' ✓' : ' ✗');
-    setStatus(t); say(t + (it.ok ? '. Acertó.' : '. Se equivocó.'));
+    const rule = labelOf(it.c) ? tx.yes : tx.no, she = it.a ? tx.yes : tx.no;
+    const t = tx.probeLine(rule, K, she) + (it.ok ? ' ✓' : ' ✗');
+    setStatus(t); say(t + (it.ok ? tx.probeRight : tx.probeWrong));
   }
   function probe(hex: string): void {
     pdot.style.background = hex;
-    if (st.phase === 'feed' || st.phase === 'review' || st.phase === 'settle' || st.phase === 'exam') { setStatus('Espera a que termine para probar tu color'); return; }
+    if (st.phase === 'feed' || st.phase === 'review' || st.phase === 'settle' || st.phase === 'exam') { setStatus(tx.waitProbe); return; }
     const c = hexRgb(hex);
     setLeg('exam'); code.probe(c);
     if (reduced) {
@@ -282,7 +286,7 @@ export function startEquipo(): void {
     }
     items.push({ kind: 'probe', c, i: 0, d: EXAMD, stage: 'in', t: 0, p: 0, a: 0, ok: false, dead: false, ref: DREF1 });
     firstView().showSample(c, 1.6);
-    setStatus('Probando tu color…');
+    setStatus(tx.probing);
   }
   bindColorPicker({ btn: $('qpickc'), pop: $('qppop'), quick: $('qpq') }, probe);
 
@@ -299,7 +303,7 @@ export function startEquipo(): void {
       if (st.idx >= FULLN && !items.length) {
         for (let i = FULLN; i < NTRAIN; i++) { st.net.train(TRAIN[i], [labelOf(TRAIN[i])], LR); dots.seen(i); }
         st.seen = NTRAIN; st.pass = 1; st.rt = 0.3; st.phase = 'review'; pulse(); curve.add(passError(st.net)); paintCurve();
-        setStatus('repasando… 1/' + EPOCHS);
+        setStatus(tx.statusReview(1, EPOCHS));
       }
     } else if (st.phase === 'review') {
       st.rt -= dt;
@@ -307,7 +311,7 @@ export function startEquipo(): void {
         const n = Math.min(CHUNK, EPOCHS - st.pass);
         for (let e = 0; e < n; e++) { trainPass(st.net); curve.add(passError(st.net)); }
         st.pass += n; pulse(); paintCurve();
-        setStatus('repasando… ' + st.pass + '/' + EPOCHS);
+        setStatus(tx.statusReview(st.pass, EPOCHS));
         st.rt = 0.13;
         if (st.pass >= EPOCHS) st.phase = 'settle';
       }
@@ -358,7 +362,7 @@ export function startEquipo(): void {
           ctx.font = font(v.fs(11)); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = hue(j, 0.95);
           ctx.fillText(String(j + 1), S.x - S.r * 0.95, S.y - S.r * 0.95);
           if (st.tags && tagT > 0 && st.tags[j]) {
-            const tag = st.tags[j], tt = TAGSHORT[tag.tag], f1 = v.fs(10), ty0 = S.y + S.r + f1 * 1.25;
+            const tag = st.tags[j], tt = tx.tagShort[tag.tag], f1 = v.fs(10), ty0 = S.y + S.r + f1 * 1.25;
             ctx.font = font(f1);
             const bw = Math.max(ctx.measureText(tt[0]).width, ctx.measureText(tt[1]).width) + 12;
             ctx.globalAlpha = tagT; ctx.fillStyle = 'rgba(9,9,10,.82)'; rrect(ctx, S.x - bw / 2, ty0 - f1 * 0.8, bw, f1 * 2.5, 6); ctx.fill();
@@ -372,7 +376,7 @@ export function startEquipo(): void {
       if (K > 1) {
         const S = F.geom.body;
         ctx.font = font(F.fs(10.5)); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(141,137,125,.95)';
-        ctx.fillText('la que decide', S.x, S.y + S.r + F.fs(10.5) * 1.3);
+        ctx.fillText(tx.decider, S.x, S.y + S.r + F.fs(10.5) * 1.3);
       }
       nv.neurons.forEach((v) => v.drawFront(ctx));
       ctx.restore();
@@ -380,14 +384,14 @@ export function startEquipo(): void {
   });
   const meterLoop = mountBrainMeter({
     canvas: fcv, meter, reduced, caption: { el: $('qmetercap'), text: () => pctCaption(pctShown) },
-    aria: () => brainAria(meter, st.phase === 'done' ? Math.round((st.correct / 12) * 100) : null, 'de aciertos en el examen'),
+    aria: () => brainAria(meter, st.phase === 'done' ? Math.round((st.correct / 12) * 100) : null, tx.meterWhat),
   });
 
   const curveLoop = mountLearningCurve($('qcurve'), {
-    history: () => curve, plateau: () => plateau(curve.recent, 0, PLATEAU), window: 5, minX: EPOCHS, empty: 'aquí se verá cómo se equivoca menos',
-    yLabel: () => 'error ' + num3(Math.max(0.01, ...curve.recent)),
+    history: () => curve, plateau: () => plateau(curve.recent, 0, PLATEAU), window: 5, minX: EPOCHS, empty: tx.curveEmpty,
+    yLabel: () => tx.yError(num3(Math.max(0.01, ...curve.recent))),
     yMax: () => Math.max(0.01, ...curve.recent) * 1.08,
-    aria: () => 'Curva de aprendizaje: cuánto se equivoca en los ' + NTRAIN + ' colores, repaso a repaso (' + curve.total + ' repasos)' + (flatNow() ? '. ' + FLAT_MESSAGE : '') + '.',
+    aria: () => tx.curveAria(NTRAIN, curve.total) + (flatNow() ? '. ' + FLAT_MESSAGE : '') + '.',
   });
 
   // ---------- controles ----------
@@ -396,7 +400,7 @@ export function startEquipo(): void {
   minus.addEventListener('click', () => setK(K - 1));
   plus.addEventListener('click', () => setK(K + 1));
   fresh(1);
-  setStatus('Equipo nuevo: ' + kName(1) + ' · pulsa «Enséñale»');
+  setStatus(tx.statusFresh(kName(1)));
 
   /* esta pantalla puede ser más alta que la ventana (móvil): la marcamos como activa al cruzar el centro */
   getPager().followCenter(sec);

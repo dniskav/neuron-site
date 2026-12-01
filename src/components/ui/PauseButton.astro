@@ -1,6 +1,10 @@
 ---
 /** El botón de pausa (se maneja con `PauseControl`): ids {p}pause y {p}pi (el icono). Va en el slot `before` de `CodeBrainDock`. */
+import { toLocale } from '../../i18n/core';
+import { sharedText } from '../../i18n/shared';
 interface Props { prefix: string }
 const { prefix: p } = Astro.props as Props;
+const locale = toLocale(Astro.currentLocale);
+const T = sharedText(locale).pause;
 ---
-<button class="cbtn pbtn" id={p + 'pause'} type="button" aria-label="Pausar el juego" title="Pausar (barra espaciadora)" aria-pressed="false"><span id={p + 'pi'} aria-hidden="true">❚❚</span></button>
+<button class="cbtn pbtn" id={p + 'pause'} type="button" aria-label={T.label} title={T.title} aria-pressed="false"><span id={p + 'pi'} aria-hidden="true">❚❚</span></button>

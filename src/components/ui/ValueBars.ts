@@ -3,6 +3,8 @@
  * componente Astro `ValueBars`. No sabe nada de ninguna pantalla: recibe los números y quién eligió.
  */
 
+import { sharedText } from '../../i18n/shared';
+
 /** Dónde empieza y cuánto mide una barra que sale del centro: `v` entre −max y +max (más allá se recorta). Porcentajes del ancho. */
 export function barSpan(v: number, max: number): { left: number; width: number } {
   const w = Math.min(1, Math.abs(v) / (max || 1)) * 50;
@@ -41,7 +43,7 @@ export class ValueBars {
       }
       const s = barSpan(v, this.max);
       bar.style.setProperty('left', s.left + '%'); bar.style.setProperty('width', s.width + '%');
-      val.textContent = (v < 0 ? '−' : '+') + Math.abs(v).toFixed(2);
+      val.textContent = (v < 0 ? '−' : '+') + sharedText().barValue(Math.abs(v));
       row.classList.toggle('neg', v < 0);
       row.classList.toggle('chosen', p.chosen === i);
       row.classList.toggle('rnd', p.chosen === i && !!p.random);

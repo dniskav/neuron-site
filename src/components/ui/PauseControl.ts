@@ -1,3 +1,4 @@
+import { sharedText } from '../../i18n/shared';
 import type { Pager } from '../../viz/Pager';
 
 /**
@@ -33,10 +34,11 @@ export class PauseControl {
     const { button, icon, section } = this.o;
     this.paused = on; section.dataset.paused = on ? '1' : '0';
     button.setAttribute('aria-pressed', on ? 'true' : 'false');
-    button.setAttribute('aria-label', on ? 'Reanudar el juego' : 'Pausar el juego');
-    button.title = on ? 'Reanudar (barra espaciadora)' : 'Pausar (barra espaciadora)';
+    const T = sharedText().pause;
+    button.setAttribute('aria-label', on ? T.resumeLabel : T.label);
+    button.title = on ? T.resumeTitle : T.title;
     icon.textContent = on ? '▶' : '❚❚';
-    this.o.say(on ? 'Juego en pausa.' : 'Juego reanudado.');
+    this.o.say(on ? T.paused : T.resumed);
     this.o.onChange?.(on);
   }
   /** El tiempo que pasa: `dt`, o 0 en pausa. */

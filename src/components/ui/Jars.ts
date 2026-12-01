@@ -1,3 +1,5 @@
+import { sharedText } from '../../i18n/shared';
+
 /**
  * Los frascos de «Comparar»: uno por conjunto probado, con su % de aciertos. Trabaja sobre el marcado del componente
  * Astro `Jars` (`.jar` con `data-k`, un `.liq` y un `.jp`).
@@ -13,7 +15,7 @@ export class Jars {
     j.classList.remove('empty');
     const l = j.querySelector('.liq') as HTMLElement;
     l.style.setProperty('--h', pct + '%'); l.style.setProperty('--q', (pct / 100).toFixed(2));
-    (j.querySelector('.jp') as HTMLElement).textContent = pct + '%';
+    (j.querySelector('.jp') as HTMLElement).textContent = sharedText().jarPct(pct);
     j.title = title;
   }
   /** Marca el frasco activo (el conjunto elegido ahora). */

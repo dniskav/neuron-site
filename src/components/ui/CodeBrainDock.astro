@@ -6,19 +6,23 @@
  * Se enlaza con `bindDock` (`dock.ts`).
  */
 import { brainSvg, codeSvg, icoCopy } from './icons';
+import { toLocale } from '../../i18n/core';
+import { sharedText } from '../../i18n/shared';
 interface Props { prefix: string; wrapId?: string; codeHtml: string; brainLabel: string }
 const { prefix: p, wrapId = p + 'code', codeHtml, brainLabel } = Astro.props as Props;
+const locale = toLocale(Astro.currentLocale);
+const T = sharedText(locale).dock;
 ---
 <div class="ecode" id={wrapId}>
   <slot name="before" />
-  <button class="cbtn" id={p + 'cbtn'} type="button" aria-label="Ver el código" title="Ver el código" aria-expanded="false" aria-controls={p + 'cpanel'} set:html={codeSvg}></button>
-  <div class="cpanel" id={p + 'cpanel'} role="region" aria-label="Código fuente de esta pantalla" tabindex="-1" hidden>
-    <button class="ccopy" id={p + 'ccopy'} type="button" aria-label="Copiar el código" title="Copiar el código" set:html={icoCopy}></button>
+  <button class="cbtn" id={p + 'cbtn'} type="button" aria-label={T.viewCode} title={T.viewCode} aria-expanded="false" aria-controls={p + 'cpanel'} set:html={codeSvg}></button>
+  <div class="cpanel" id={p + 'cpanel'} role="region" aria-label={T.codeRegion} tabindex="-1" hidden>
+    <button class="ccopy" id={p + 'ccopy'} type="button" aria-label={T.copyCode} title={T.copyCode} set:html={icoCopy}></button>
     <pre class="ccode" id={p + 'ccode'} set:html={codeHtml}></pre>
   </div>
-  <button class="cbtn bbtn" id={p + 'bbtn'} type="button" aria-label="Ver lo que aprendió" title="Ver lo que aprendió" aria-expanded="false" aria-controls={p + 'bpanel'} set:html={brainSvg}></button>
+  <button class="cbtn bbtn" id={p + 'bbtn'} type="button" aria-label={T.viewLearned} title={T.viewLearned} aria-expanded="false" aria-controls={p + 'bpanel'} set:html={brainSvg}></button>
   <div class="cpanel bpanel" id={p + 'bpanel'} role="region" aria-label={brainLabel} tabindex="-1" hidden>
-    <button class="ccopy" id={p + 'bcopy'} type="button" aria-label="Copiar el código" title="Copiar el código" set:html={icoCopy}></button>
+    <button class="ccopy" id={p + 'bcopy'} type="button" aria-label={T.copyCode} title={T.copyCode} set:html={icoCopy}></button>
     <slot />
   </div>
   <slot name="after" />

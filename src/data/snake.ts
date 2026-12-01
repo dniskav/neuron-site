@@ -16,6 +16,8 @@
  * `experiments/snake/RESULTADOS2.md` (variante 4b): ≈ 33 comidas por partida frente a ≈ 19 con solo sus ojos.
  */
 import { Adam, NetworkN, linear, seededRandom, setRandom } from '@dniskav/neuron';
+import { snakeUiText } from '../i18n/snake';
+import type { Locale } from '../i18n/core';
 import { mulberry32 } from '../viz/core/rng';
 import { CurveHistory, type CurveData } from '../viz/learningCurve';
 
@@ -33,7 +35,7 @@ export const REWARD = { eat: 1, die: -1, step: -0.01, loop: -0.5 } as const;
 /** 0 = arriba, 1 = derecha, 2 = abajo, 3 = izquierda. */
 const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
 /** Jugadas relativas al rumbo: girar a la izquierda, seguir recto, girar a la derecha (el orden de las 3 salidas de la red). */
-export const MOVES = ['a la izquierda', 'recto', 'a la derecha'] as const;
+export const moveNames = (l?: Locale): string[] => snakeUiText(l).moves;
 export type Move = 0 | 1 | 2;
 export type Death = 'none' | 'pared' | 'cuerpo' | 'vueltas';
 /** Lo que ve la red: solo «sus ojos» (7 números del tablero) o «con ayuda» (esos 7 + 3 que calcula una persona con código: ¿cabe si giro?). */
@@ -212,12 +214,12 @@ export const ruleHelpScore = (games = 200, seed = 5): number => meanFood((g) => 
 export const refScore = (v: Vision, games = 200, seed = 5): number => (v === 'ayuda' ? ruleHelpScore(games, seed) : ruleScore(games, seed));
 
 // ---------- la red y la forma de aprender ----------
-export const INPUT_NAMES = ['peligro a la izquierda', 'peligro delante', 'peligro a la derecha', 'comida delante', 'comida detrás', 'comida a la izquierda', 'comida a la derecha'];
-export const IN_N = INPUT_NAMES.length;
+export const inputNames = (l?: Locale): string[] => snakeUiText(l).inputNames;
+export const IN_N = 7;
 /** Las 3 entradas que calcula una persona (nivel 2): ¿cabe si giro a la izquierda / sigo recto / giro a la derecha? */
-export const HELP_NAMES = ['¿cabe a la izquierda?', '¿cabe recto?', '¿cabe a la derecha?'];
-export const INPUT_NAMES_HELP = [...INPUT_NAMES, ...HELP_NAMES];
-export const IN_HELP = INPUT_NAMES_HELP.length;
+export const helpNames = (l?: Locale): string[] => snakeUiText(l).helpNames;
+export const inputNamesHelp = (l?: Locale): string[] => [...inputNames(l), ...helpNames(l)];
+export const IN_HELP = IN_N + 3;
 /** El color de lo que calcula una persona (las 3 entradas de ayuda): distinto del rojo del peligro y del verde de la comida. */
 export const HELP_RGB = '106,167,255';
 export const inCount = (v: Vision): number => (v === 'ayuda' ? IN_HELP : IN_N);
@@ -280,22 +282,7 @@ export function trappedShare(results: GameResult[], n = 20): number | null {
 }
 
 /** Los textos de cada nivel (los usa la pantalla; el HTML de partida es el del nivel 1). */
-export const LEVELS: Record<Vision, { title: string; sub: string; toggle: string; explain: string; note: string }> = {
-  ojos: {
-    title: 'Nivel 1: aprender con premios',
-    sub: 'Nadie le dice a la serpiente qué hacer. Solo sabe dos cosas: «comí» (+) y «choqué» (−). Con eso aprende a jugar sola.',
-    toggle: 'Lo que ve: sus ojos',
-    explain: 'Solo mira lo que tiene pegado a la cabeza y dónde está la comida. No sabe cuánto sitio le queda.',
-    note: '',
-  },
-  ayuda: {
-    title: 'Nivel 2: no encerrarse',
-    sub: 'Se encierra porque no sabe cuánto sitio le queda. Una persona escribió código que lo cuenta y se lo da a la red; la red aprende cuándo fiarse de eso.',
-    toggle: 'Lo que ve: con ayuda',
-    explain: 'Además de sus ojos, recibe 3 números que calcula una persona con código: cuánto sitio le queda si gira a la izquierda, sigue recto o gira a la derecha.',
-    note: '✍ = calculado por una persona (código normal, no lo aprende la red)',
-  },
-};
+export const levels = (l?: Locale): Record<Vision, { title: string; sub: string; toggle: string; explain: string; note: string }> => snakeUiText(l).levels;
 
 const argmax = (v: number[]): number => v.indexOf(Math.max(...v));
 

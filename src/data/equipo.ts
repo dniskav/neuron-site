@@ -4,6 +4,8 @@
  * «Intermedio» = brillo (0.299 R + 0.587 G + 0.114 B) entre LO y HI.
  */
 import { Adam, NetworkN, seededRandom, setRandom } from '@dniskav/neuron';
+import type { Locale } from '../i18n/core';
+import { equipoText } from '../i18n/equipo';
 import { q2 } from '../viz/core/colors';
 import { mulberry32 } from '../viz/core/rng';
 
@@ -66,7 +68,7 @@ export const TRAIN: number[][] = makeTrain(TRAIN_SEED, NTRAIN);
 export const EXAM: number[][] = makeExam(EXAM_SEED, 12);
 
 export const structOf = (k: number): number[] => (k === 1 ? [3, 1] : [3, k, 1]);
-export const kName = (k: number): string => (k === 1 ? '1 neurona sola' : k + ' neuronas + la que decide');
+export const kName = (k: number, l?: Locale): string => equipoText(l).teamName(k);
 
 /** Equipo nuevo de `k` neuronas: nace siempre con los mismos pesos (semilla fija). */
 export function newTeam(k: number): NetworkN {
@@ -103,14 +105,6 @@ export function runTeam(k: number): { net: NetworkN; pct: number; ok: number; ye
 
 // ---- especialidad medida en el examen: en qué colores se enciende cada neurona del medio (salida > 0.5) ----
 export type TagKey = 'osc' | 'cla' | 'noc' | 'noo' | 'med' | 'none';
-export const TAGFULL: Record<TagKey, string> = {
-  osc: 'se enciende con colores oscuros', cla: 'se enciende con colores claros', noc: 'se enciende con todo menos lo claro',
-  noo: 'se enciende con todo menos lo oscuro', med: 'se enciende con colores intermedios', none: 'sin especialidad clara',
-};
-export const TAGSHORT: Record<TagKey, [string, string]> = {
-  osc: ['se enciende con', 'colores oscuros'], cla: ['se enciende con', 'colores claros'], noc: ['se enciende con', 'todo menos lo claro'],
-  noo: ['se enciende con', 'todo menos lo oscuro'], med: ['se enciende con', 'colores intermedios'], none: ['sin especialidad', 'clara'],
-};
 const TAGMAP: Record<string, TagKey> = { '1,0,0': 'osc', '0,0,1': 'cla', '1,1,0': 'noc', '0,1,1': 'noo', '0,1,0': 'med' };
 export interface SpecTag { tag: TagKey; f: number[] }
 export function specTags(net: NetworkN): SpecTag[] {
@@ -122,7 +116,7 @@ export function specTags(net: NetworkN): SpecTag[] {
     return { tag: TAGMAP[key] || 'none', f };
   });
 }
-export const fracText = (f: number[]): string => 'oscuros ' + f[0] + '/4 · intermedios ' + f[1] + '/4 · claros ' + f[2] + '/4';
+export const fracText = (f: number[], l?: Locale): string => equipoText(l).frac(f[0], f[1], f[2]);
 
 /** «Compáralos»: lo aprendido con 1, 2 y 3 neuronas (se calcula al construir el sitio y, perezosamente, en el navegador). */
 export interface TeamCmp { flat: number[]; pct: number; yes: number; tags: SpecTag[] }

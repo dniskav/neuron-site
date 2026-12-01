@@ -1,18 +1,19 @@
+import { sharedText } from '../../i18n/shared';
 import { createLoop, type Loop } from '../../viz/core/loop';
 import { fmtCount, type BrainMeter } from '../../viz/BrainMeter';
 
 /** «Cerebro de 3 neuronas» / «Cerebro de 1 neurona». */
-export const brainName = (n: number): string => 'Cerebro de ' + n + (n === 1 ? ' neurona' : ' neuronas');
+export const brainName = (n: number): string => sharedText().meter.name(n);
 
 /**
  * Lo que lee un lector de pantalla: cuántas neuronas, cuánto han aprendido (lo que llena el cerebro, de media), los ajustes
  * que lleva (el número del centro) y el % de aciertos de la red entera (el texto de al lado), que son cosas distintas.
  */
-export function brainAria(meter: BrainMeter, pct: number | null, what = 'de aciertos'): string {
-  const learned = Math.round(meter.level() * 100);
-  return brainName(meter.lobes) + ', ' + (learned === 0 ? 'vacío: todavía no ha aprendido nada' : 'lleno al ' + learned + ' por ciento con lo que ha aprendido')
-    + '; ' + fmtCount(meter.adjustments()) + (meter.adjustments() === 1 ? ' ajuste' : ' ajustes')
-    + (pct === null ? '' : '; ' + pct + ' por ciento ' + what);
+export function brainAria(meter: BrainMeter, pct: number | null, what: string = sharedText().meter.what): string {
+  const T = sharedText().meter, learned = Math.round(meter.level() * 100);
+  return brainName(meter.lobes) + ', ' + (learned === 0 ? T.empty : T.filled(learned))
+    + '; ' + fmtCount(meter.adjustments()) + ' ' + T.word(meter.adjustments())
+    + (pct === null ? '' : '; ' + T.pct(pct, what));
 }
 
 export interface MeterOptions {
@@ -47,6 +48,6 @@ export function mountBrainMeter(o: MeterOptions): Loop {
 }
 
 /** El texto del % de aciertos de al lado del cerebro: «acierta el 87 %» (o `empty` si todavía no hay nada que medir). */
-export function pctCaption(pct: number | null, verb = 'acierta', empty = 'aún sin examen'): string {
-  return pct === null ? empty : verb + ' el ' + pct + ' %';
+export function pctCaption(pct: number | null, verb: string = sharedText().meter.verb, empty: string = sharedText().meter.noExam): string {
+  return pct === null ? empty : sharedText().meter.caption(verb, pct);
 }

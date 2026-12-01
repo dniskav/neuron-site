@@ -4,6 +4,8 @@
  * los pesos y el sesgo antes, entrena, toma otra y calcula Δw y Δb por neurona.
  */
 
+import { sharedText } from '../i18n/shared';
+
 /** Lo mínimo que necesitamos de una neurona real (`NeuronN` o una de las `Layer` de un `NetworkN`). */
 export interface NeuronLike {
   weights: number[];
@@ -117,7 +119,7 @@ export class ObservedModel {
   restore(state: { steps: number; travel: number[][] }): void {
     const ok = Number.isInteger(state?.steps) && state.steps >= 0 && Array.isArray(state.travel) && state.travel.length === this.travel.length
       && state.travel.every((l, li) => Array.isArray(l) && l.length === this.travel[li].length && l.every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0));
-    if (!ok) throw new Error('ObservedModel.restore: los ajustes o el cambio acumulado no encajan con este modelo');
+    if (!ok) throw new Error(sharedText().restoreError);
     this.steps = state.steps;
     state.travel.forEach((l, li) => l.forEach((v, ni) => { this.travel[li][ni] = v; }));
     this.last = snapshot(this.model);
