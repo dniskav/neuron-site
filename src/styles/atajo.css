@@ -49,10 +49,11 @@
 #atajo #atstep[aria-pressed="true"]{border-color:#6aa7ffaa;background:#6aa7ff1f;color:var(--cool)}
 #atajo #atnext{margin-top:8px}
 #atajo #atnext[hidden]{display:none}
-#atajo[data-step="1"] #atgo,#atajo[data-step="1"] #atagain{display:none}
+#atajo[data-step="1"] #atgo,#atajo[data-step="1"] #atagain,#atajo[data-step="1"] #atuntil{display:none}
 @media (max-width:899px){
   #atajo #atnext{margin:0;order:6;flex:2 1 0}
   #atajo .elab>div>#atstep{flex:.8 1 0}
   #atajo[data-step="1"] .elab>div>#atagain{display:none}
+  #atajo .elab>div>#atuntil{order:7;flex:1 1 100%;margin:0;padding:7px 4px;font-size:12px}
 }
 #atajo[data-mode="walk"][data-echo="1"] .estatus{visibility:hidden}

@@ -302,3 +302,23 @@ describe('Atajo: el motivo que se enseña es el de la jugada', () => {
     for (const k of ['home', 'known', 'change', 'dig', 'only', 'closer', 'tie', 'first', 'back']) expect(seen.get(k) ?? 0, k).toBeGreaterThan(0);
   }, 60000);
 });
+
+describe('«Hasta lograrlo»: repetir el mismo laberinto', () => {
+  it('con solución llega casi siempre en pocos intentos; sin solución nunca llega y se queda sin nada nuevo', () => {
+    let solvable = 0, reached = 0, impossibleReached = 0;
+    for (const m of some(200, 5)) {
+      const t = new Trial(m);
+      let ok = false;
+      for (let a = 0; a < 80; a++) {
+        const w = t.walk();
+        if (!w) break;
+        const f = finish(w, bestRule);
+        t.end(f, 0);
+        if (f.solved) { ok = true; break; }
+      }
+      if (optimum(m).solved) { solvable++; if (ok) reached++; } else if (ok) impossibleReached++;
+    }
+    expect(impossibleReached).toBe(0);
+    expect(reached / solvable).toBeGreaterThan(0.95);
+  }, 60000);
+});

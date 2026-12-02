@@ -6,6 +6,7 @@
 import {
   BRAIN_SCALE, CELLS, COST, DX, DY, FEW, HIDDEN, IN_N, MANY, MAX_MAZES, OUT_N, SIZE, Session, Trial, Walk,
   act, compass, decide, fixedStats, goalStep, isWall, look, neighbour, newWhy, pctOf, pickOf, TIE, valuesOf, type Change, type Exit, type Maze, type Step, type WallValue, type Why,
+  optimum,
 } from '../../data/atajo';
 import { newAtajoCodeState, rawText, renderCodeHtml, type AtajoCodeState } from '../../data/atajoCode';
 import { buildScript, runAuto, type AtajoApi, type AtajoCtx } from '../../data/atajoAuto';
@@ -61,7 +62,7 @@ export function startAtajo(): void {
   const locale = currentLocale(), T = atajoText(locale);
   const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
   const bcv = $<HTMLCanvasElement>('atboard'), ncv = $<HTMLCanvasElement>('atnet'), mcv = $<HTMLCanvasElement>('atmeter'), ccv = $<HTMLCanvasElement>('atcurve'), sec = $('atajo');
-  const goBtn = $<HTMLButtonElement>('atgo'), againBtn = $<HTMLButtonElement>('atagain'), b1 = $<HTMLButtonElement>('at1'), b10 = $<HTMLButtonElement>('at10'), resetBtn = $('atreset');
+  const goBtn = $<HTMLButtonElement>('atgo'), againBtn = $<HTMLButtonElement>('atagain'), untilBtn = $<HTMLButtonElement>('atuntil'), b1 = $<HTMLButtonElement>('at1'), b10 = $<HTMLButtonElement>('at10'), resetBtn = $('atreset');
   const netEl = $('atown'), netLeftEl = $('atownleft');
   const stepBtn = $<HTMLButtonElement>('atstep'), nextBtn = $<HTMLButtonElement>('atnext');
   const nar = new Narrator({ status: $('atstatus'), live: $('atlive') });
@@ -90,6 +91,9 @@ export function startAtajo(): void {
   let next = -1, why: Why = newWhy();
   /** «Paso a paso»: si está pedido y si ahora mismo está parado esperando. */
   let stepping = false, waiting = false;
+  /** «Hasta lograrlo»: repite el mismo laberinto, un intento tras otro, hasta llegar o quedarse sin nada nuevo que probar. */
+  let until = false, untilTimer = 0;
+  const UNTIL_MAX = 80, UNTIL_GAP_MS = 500, UNTIL_FAST_AFTER = 4;
   /** La práctica en curso: cuántos laberintos pidió, el rebobinado que se enseña y fotogramas. */
   let lesson = { total: 0, from: 0, frames: 0 };
   let rewind: Session['lastRewind'] = null;
@@ -108,7 +112,7 @@ export function startAtajo(): void {
   // ---------- marcadores y botones ----------
   const rulePct = (): number => pctOf(fixedStats().rule.rate);
   const netPct = (): number => pctOf(session.measured?.rate ?? fixedStats().never.rate);
-  const busy = (): boolean => mode !== 'idle';
+  const busy = (): boolean => mode !== 'idle' || until;
   const setStatus = (t: string): void => nar.status(t), say = (t: string): void => nar.say(t);
   /** El marcador de la red, con los números de la última medida. */
   function paintScores(): void {
@@ -120,6 +124,8 @@ export function startAtajo(): void {
     const dis = busy() && !auto.running;
     goBtn.disabled = dis;
     againBtn.disabled = dis || !tried;
+    untilBtn.disabled = until ? false : dis || !tried;
+    untilBtn.textContent = until ? T.untilStop : T.until;
     b1.disabled = b10.disabled = dis || session.room <= 0;
     sec.dataset.mode = mode; sec.dataset.practised = String(session.trained);
     stepBtn.setAttribute('aria-pressed', String(stepping));
@@ -177,18 +183,21 @@ export function startAtajo(): void {
   }
   /** Si va paso a paso y está en un cruce, se para. */
   function hold(): void {
-    waiting = stepping && !auto.running && mode === 'walk' && junction();
+    waiting = stepping && !until && !auto.running && mode === 'walk' && junction();
     paintButtons();
   }
   /** Cuánto se queda en la casilla antes de hacerlo: más, si es algo que hay que ver. */
   const pauseFor = (): number => (pick >= 0 || changing() ? WALK.decide : 0);
   function cancelRun(): void {
     if (mode === 'practise') { session.stop(); session.stats(); paintScores(); }
+    stopUntil();
     mode = 'idle'; pumping = false; revs = []; wait = 0; flash = 0; rewind = null; from = -1; waiting = false;
     nv.neurons.forEach((v) => v.sync(true)); nv.observed.resync(); wiresDirty++;
     code.mode('exam'); paintButtons();
   }
-  function newMaze(): void { trial = new Trial(session.freshMaze()); walk = new Walk(trial.maze); tried = false; marks = null; values = []; pick = -1; focus = null; ve = null; }
+  function stopUntil(): void { until = false; clearTimeout(untilTimer); }
+  function newMaze(): void {
+    stopUntil(); trial = new Trial(session.freshMaze()); walk = new Walk(trial.maze); tried = false; marks = null; values = []; pick = -1; focus = null; ve = null; }
   /** Una red nueva y vacía. */
   function fresh(): void {
     cancelRun();
@@ -203,7 +212,10 @@ export function startAtajo(): void {
   function start(): void {
     pause.set(false);
     const attempt = trial.walk(value);
-    if (!attempt) { setStatus(T.exhausted); say(T.exhausted); redraw(); return; }
+    if (!attempt) {
+      const text = until ? (optimum(trial.maze).solved ? T.untilGaveUp(trial.attempts) : T.untilNever(trial.attempts)) : T.exhausted;
+      stopUntil(); setStatus(text); say(text); paintButtons(); redraw(); return;
+    }
     walk = attempt; tried = true; walked = null; mode = 'walk'; flash = 0; from = -1; sec.dataset.echo = '0';
     marks = trial.attempts ? { dead: [...trial.dead], failed: trial.failedPath, change: trial.change } : null;
     code.mode('exam'); think(); paintButtons();
@@ -213,7 +225,7 @@ export function startAtajo(): void {
     wait = WALK.start + (trial.change ? 2 * WALK.decide : 0) + pauseFor();
     hold();
     if (waiting) narrate();
-    if (reduced) run();
+    if (reduced || (until && trial.attempts > UNTIL_FAST_AFTER)) run();
     redraw();
   }
   function tryNew(): void {
@@ -258,7 +270,19 @@ export function startAtajo(): void {
       ? T.before(cmp.before.solved, cmp.before.left) + T.now(cmp.now.solved, cmp.now.left) + T.memory(cmp.now.notes, trial.failures)
       : walk.solved ? T.solved(walk.fuel, walk.tunnels.length) : T.lost(compass(walk.cell, walk.maze.goal), walk.tunnels.length);
     if (!cmp.before && !walk.solved) text += T.memory(trial.dead.size, trial.failures);
+    if (until) {
+      if (walk.solved) { stopUntil(); text = T.untilDone(trial.attempts, String(Math.round(walk.fuel))); }
+      else if (trial.attempts >= UNTIL_MAX) { stopUntil(); text = T.untilGaveUp(trial.attempts); }
+      else untilTimer = window.setTimeout(() => { if (until && mode === 'idle') start(); }, UNTIL_GAP_MS);
+    }
     setStatus(text); say(text); paintButtons(); redraw();
+  }
+  /** «Hasta lograrlo»: si ya llegó, lo dice; si va repitiendo, para. */
+  function untilSolved(): void {
+    if (until) { stopUntil(); cancelRun(); setStatus(idleStatus()); redraw(); return; }
+    if (busy() || !tried) return;
+    if (trial.way) { setStatus(T.untilAlready); say(T.untilAlready); return; }
+    until = true; paintButtons(); start();
   }
   function practise(n: number): void {
     if (busy()) return;
@@ -609,6 +633,7 @@ export function startAtajo(): void {
   // ---------- controles ----------
   goBtn.addEventListener('click', tryNew);
   againBtn.addEventListener('click', again);
+  untilBtn.addEventListener('click', untilSolved);
   stepBtn.addEventListener('click', toggleStep);
   nextBtn.addEventListener('click', advance);
   b1.addEventListener('click', () => practise(FEW));
