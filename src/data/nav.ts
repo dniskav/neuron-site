@@ -6,6 +6,8 @@ export const SCREENS = [
   { id: 'equipo', label: 'Equipo' },
   { id: 'paleta', label: 'Paleta' },
   { id: 'snake', label: 'Snake' },
+  { id: 'laberinto', label: 'Laberinto' },
+  { id: 'atajo', label: 'Atajo' },
   { id: 'juegos', label: 'Juegos' },
   { id: 'historia', label: 'Historia' },
 ] as const;

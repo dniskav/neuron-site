@@ -1,0 +1,58 @@
+/* «¿Vale la pena el atajo?». Reutiliza el diseño del Laberinto (maze.css); aquí, solo lo propio: 5 marcadores y sus ids. */
+.elab.pal.mz.at{grid-template-columns:220px minmax(0,1.15fr) minmax(0,1fr)}
+.mzscores.atscores{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.mzscores.atscores b{font-size:22px}
+.mzscores .atnet{border-color:#c9a22799;background:#c9a2271a}
+.mzscores .atnet b{font-size:30px}
+.mzscores .ataim span,.mzscores .ataim b{color:var(--mute)}
+.mzscores .atbest{border-style:dashed}
+.mzscores .atbest span,.mzscores .atbest b{color:var(--mute)}
+.mz #atboard{display:block;width:100%;flex:1 1 0;min-height:220px}
+#atbpanel .brow{grid-template-columns:150px minmax(0,1fr) 48px}
+#atbpanel .ccode{white-space:pre-wrap}
+@media (max-width:899px){
+  .elab.pal.mz.at{max-width:640px}
+  #atajo .mzscores.atscores{gap:3px}
+  #atajo .mzscores.atscores span{font-size:8px;overflow-wrap:anywhere}
+  #atajo .mzscores.atscores b{font-size:16px}
+  #atajo .mzscores.atscores .atnet b{font-size:19px}
+  #atajo .mzscores.atscores small{font-size:8.5px}
+  #atajo #atboard{order:3;flex:0 0 100%;height:214px;min-height:0}
+  #atajo .elab>div>.estatus{font-size:11px;line-height:1.2}
+  #atajo .emid>canvas{height:80px}
+  #atajo #atgo,#atajo .elab>div>#atagain,#atajo .elab>div>#atstep,#atajo .elab>div>#atnext{order:6;flex:1 1 0;min-width:0;width:auto;align-self:stretch;margin:0;padding:7px 4px;font-size:12px;line-height:1.15;white-space:normal}
+  #atajo #at1,#atajo #at10{order:8;flex:1 1 0;width:auto;margin:0;padding:9px 4px;font-size:12px}
+  #atajo #atauto{order:8;display:block;flex:1 1 0;width:auto;margin:0;padding:9px 4px;font-size:12px;line-height:1.1;white-space:nowrap}
+  #atajo .elab>div>#atreset{order:10;flex:0 0 auto;margin:0}
+  #atajo[data-cap="1"] .estatus,#atajo[data-cap="1"] #atreset{display:none}
+}
+@media (min-width:900px){#atajo{padding-bottom:56px}}
+@media (min-width:900px) and (max-height:700px){
+  #atajo{padding-top:calc(var(--hdr) + 2px);padding-bottom:10px;padding-left:28px;padding-right:28px}
+  #atajo .elab.pal.mz.at{margin-top:8px;gap:16px}
+  #atajo .mzscores.atscores b{font-size:17px}
+  #atajo .mzscores.atscores .atnet b{font-size:20px}
+  #atajo .mzscores.atscores span{font-size:8px;letter-spacing:0}
+  #atajo #atboard{min-height:0}
+  #atajo[data-cap="1"] .eleg{display:none}
+}
+/* Ventana estrecha de escritorio (900–1100 px, p. ej. 905×885): más sitio al laberinto, marcadores sin partirse y aire para los puntos. */
+@media (min-width:900px) and (max-width:1100px){
+  #atajo{padding-left:24px;padding-right:34px}
+  #atajo .elab.pal.mz.at{grid-template-columns:190px minmax(0,1.5fr) minmax(0,.8fr);gap:14px}
+  #atajo .mzscores.atscores b,#atajo .mzscores.atscores .atnet b{font-size:18px;white-space:nowrap}
+  #atajo .mzscores.atscores span{font-size:8.5px;letter-spacing:0}
+  #atajo .mzscores.atscores small{font-size:9.5px;white-space:nowrap}
+  #atajo .estatus{font-size:11.5px}
+}
+/* Paso a paso: el botón queda marcado; mientras anda así, «Siguiente» ocupa el sitio de probar y repetir. */
+#atajo #atstep[aria-pressed="true"]{border-color:#6aa7ffaa;background:#6aa7ff1f;color:var(--cool)}
+#atajo #atnext{margin-top:8px}
+#atajo #atnext[hidden]{display:none}
+#atajo[data-step="1"] #atgo,#atajo[data-step="1"] #atagain{display:none}
+@media (max-width:899px){
+  #atajo #atnext{margin:0;order:6;flex:2 1 0}
+  #atajo .elab>div>#atstep{flex:.8 1 0}
+  #atajo[data-step="1"] .elab>div>#atagain{display:none}
+}
+#atajo[data-mode="walk"][data-echo="1"] .estatus{visibility:hidden}

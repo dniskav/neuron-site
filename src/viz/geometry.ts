@@ -227,9 +227,10 @@ export function layerLayout(n: number): NetworkLayout {
  * El reparto por columnas de un `NetworkN` cualquiera (`structure = [entradas, ...capas]`): las entradas llegan a
  * toda la primera capa y cada neurona de una capa tiene UN tronco que se ramifica hacia toda la siguiente.
  */
-export function columnsLayout(structure: number[]): { layout: NetworkLayout; inputs: Pt[] } {
-  const W = 640, H = 420, cols = structure.length;
-  const xAt = (c: number): number => 70 + (c * (W - 190)) / Math.max(1, cols - 1);
+export function columnsLayout(structure: number[], o: { left?: number; width?: number } = {}): { layout: NetworkLayout; inputs: Pt[] } {
+  const { left = 70, width: W = 640 } = o, H = 420, cols = structure.length;
+  /* `left`: dónde caen las puntas de las entradas (más a la derecha deja sitio para escribir sus nombres) */
+  const xAt = (c: number): number => left + (c * (W - left - 120)) / Math.max(1, cols - 1);
   const ys = (n: number): number[] => Array.from({ length: n }, (_, i) => (H * (i + 1)) / (n + 1));
   const inputs = ys(structure[0]).map((y) => [xAt(0), y] as Pt);
   const bodies: Body[][] = structure.slice(1).map((n, li) => {

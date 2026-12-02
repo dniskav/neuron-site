@@ -111,7 +111,7 @@ const es = {
     markGuess: 'cree: aquí',
     markLand: 'cayó: aquí',
     outLabel: 'cree',
-    next: '→ Snake',
+    next: '→ Laberinto',
   },
   /** El guion de «Míralo solo» (paletaAuto.ts): `ok` y `total` son las últimas bolas; `n`, las caídas guardadas. */
   auto: {
@@ -280,7 +280,7 @@ const en: PaletaText = {
     markGuess: 'guess: here',
     markLand: 'landed: here',
     outLabel: 'guess',
-    next: '→ Snake',
+    next: '→ Maze',
   },
   auto: {
     intro: 'A neuron, a paddle and a ball. The neuron doesn’t know anything yet. The paddle only goes where the neuron tells it to.',
@@ -445,7 +445,7 @@ const pt: PaletaText = {
     markGuess: 'acha: aqui',
     markLand: 'caiu: aqui',
     outLabel: 'acha',
-    next: '→ Snake',
+    next: '→ Labirinto',
   },
   auto: {
     intro: 'Um neurônio, uma raquete e uma bola. O neurônio ainda não sabe nada. A raquete só vai aonde o neurônio mandar.',
@@ -610,7 +610,7 @@ const fr: PaletaText = {
     markGuess: 'prévu : ici',
     markLand: 'tombée : ici',
     outLabel: 'pense',
-    next: '→ Snake',
+    next: '→ Labyrinthe',
   },
   auto: {
     intro: 'Un neurone, une raquette et une balle. Le neurone ne sait encore rien. La raquette va seulement là où le neurone le lui dit.',

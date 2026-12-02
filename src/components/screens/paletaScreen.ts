@@ -667,7 +667,7 @@ export function startPaleta(): void {
 
   // ---------- «Míralo solo»: el guion (src/data/paletaAuto.ts) llama a las MISMAS funciones que los botones ----------
   const auto = new AutoMode({
-    section: sec, button: $('paauto'), caption: $('pacap'), link: { id: 'snake', text: T.next }, pager, reduced,
+    section: sec, button: $('paauto'), caption: $('pacap'), link: { id: 'laberinto', text: T.next }, pager, reduced,
     say, keep: [$('papause')], paused: () => pause.paused,
     beforeStart: () => cancelRun(),
     onChange: () => paintButtons(),

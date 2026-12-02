@@ -179,7 +179,7 @@ describe('Paleta: los dos interruptores del equipo', () => {
     expect(withCurve - noCurve).toBeGreaterThan(40);
     expect(run({ curve: false, bounded: true }, false)).toBeGreaterThanOrEqual(90);
     expect(run({ curve: true, bounded: false }, true)).toBeGreaterThanOrEqual(90);   // salida sin límite: casi igual
-  });
+  }, 30000);   // entrena cinco redes: tarda ≈ 5 s, justo en el límite por defecto
   it('las explicaciones cambian con el estado', () => {
     expect(curveExplain(true, true)).not.toBe(curveExplain(false, true));
     expect(curveExplain(false, true)).not.toBe(curveExplain(false, false));

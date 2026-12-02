@@ -9,7 +9,7 @@ const es = {
   menu: 'Principal',
   dots: 'Pantallas',
   language: 'Idioma',
-  screens: { inicio: 'Inicio', neurona: 'Neurona', ensenale: 'Enséñale', equipo: 'Equipo', paleta: 'Paleta', snake: 'Snake', juegos: 'Juegos', historia: 'Historia' },
+  screens: { inicio: 'Inicio', neurona: 'Neurona', ensenale: 'Enséñale', equipo: 'Equipo', paleta: 'Paleta', laberinto: 'Laberinto', atajo: 'Atajo', snake: 'Snake', juegos: 'Juegos', historia: 'Historia' },
 };
 export type LayoutText = typeof es;
 
@@ -22,7 +22,7 @@ const en: LayoutText = {
   menu: 'Main',
   dots: 'Screens',
   language: 'Language',
-  screens: { inicio: 'Home', neurona: 'Neuron', ensenale: 'Teach it', equipo: 'Team', paleta: 'Paddle', snake: 'Snake', juegos: 'Games', historia: 'History' },
+  screens: { inicio: 'Home', neurona: 'Neuron', ensenale: 'Teach it', equipo: 'Team', paleta: 'Paddle', laberinto: 'Maze', atajo: 'Shortcut', snake: 'Snake', juegos: 'Games', historia: 'History' },
 };
 
 const pt: LayoutText = {
@@ -34,7 +34,7 @@ const pt: LayoutText = {
   menu: 'Principal',
   dots: 'Telas',
   language: 'Idioma',
-  screens: { inicio: 'Início', neurona: 'Neurônio', ensenale: 'Ensine', equipo: 'Equipe', paleta: 'Raquete', snake: 'Snake', juegos: 'Jogos', historia: 'História' },
+  screens: { inicio: 'Início', neurona: 'Neurônio', ensenale: 'Ensine', equipo: 'Equipe', paleta: 'Raquete', laberinto: 'Labirinto', atajo: 'Atalho', snake: 'Snake', juegos: 'Jogos', historia: 'História' },
 };
 
 const fr: LayoutText = {
@@ -46,7 +46,7 @@ const fr: LayoutText = {
   menu: 'Principal',
   dots: 'Écrans',
   language: 'Langue',
-  screens: { inicio: 'Accueil', neurona: 'Neurone', ensenale: 'Apprends-lui', equipo: 'Équipe', paleta: 'Raquette', snake: 'Snake', juegos: 'Jeux', historia: 'Histoire' },
+  screens: { inicio: 'Accueil', neurona: 'Neurone', ensenale: 'Apprends-lui', equipo: 'Équipe', paleta: 'Raquette', laberinto: 'Labyrinthe', atajo: 'Raccourci', snake: 'Snake', juegos: 'Jeux', historia: 'Histoire' },
 };
 
 export const layoutText = dict({ es, en, pt, fr });

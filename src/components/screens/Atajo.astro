@@ -1,0 +1,89 @@
+---
+import '../../styles/lab.css';
+import '../../styles/equipo.css';
+import '../../styles/paleta.css';
+import '../../styles/snake.css';
+import '../../styles/maze.css';
+import '../../styles/atajo.css';
+import { FEW, MANY, fixedStats, pctOf } from '../../data/atajo';
+import { newAtajoCodeState, renderCodeHtml } from '../../data/atajoCode';
+import { toLocale } from '../../i18n/core';
+import { atajoText } from '../../i18n/atajo';
+import ActionButton from '../ui/ActionButton.astro';
+import ActionRow from '../ui/ActionRow.astro';
+import AutoPanel from '../ui/AutoPanel.astro';
+import BrainMeter from '../ui/BrainMeter.astro';
+import CodeBrainDock from '../ui/CodeBrainDock.astro';
+import LearningCurve from '../ui/LearningCurve.astro';
+import PauseButton from '../ui/PauseButton.astro';
+
+const locale = toLocale(Astro.currentLocale);
+const T = atajoText(locale);
+const codeHtml = renderCodeHtml(newAtajoCodeState(), locale);
+const f = fixedStats();
+const boxes = [
+  { cls: 'mzinst', label: T.never, title: T.neverTitle, s: f.never },
+  { cls: 'ataim', label: T.aim, title: T.aimTitle, s: f.aim },
+  { cls: 'mzrule', label: T.rule, title: T.ruleTitle, s: f.rule },
+  { cls: 'atbest', label: T.best, title: T.bestTitle, s: f.best },
+];
+const story = T.story(pctOf(f.never.rate), pctOf(f.aim.rate), pctOf(f.rule.rate), pctOf(f.best.rate));
+---
+<section id="atajo" aria-labelledby="t-atajo">
+  <div class="ehead">
+    <p class="eyebrow rv" style="--d:0">08 · {T.eyebrow}</p>
+    <h2 id="t-atajo" class="rv" style="--d:1">{T.title}</h2>
+    <p class="sub rv" style="--d:2">{T.sub}</p>
+  </div>
+  <div class="elab pal mz at">
+    <div class="esets rv" style="--d:3">
+      <ActionButton variant="go" id="atgo">{T.tryNew}</ActionButton>
+      <ActionButton class="mzretry" id="atagain" disabled>{T.again}</ActionButton>
+      <ActionButton class="mzretry atstep" id="atstep" aria-pressed="false">{T.stepMode}</ActionButton>
+      <ActionButton variant="go" class="atnext" id="atnext" hidden>{T.stepNext}</ActionButton>
+      <i class="mzbr mzbr1" aria-hidden="true"></i>
+      <ActionRow class="pmore" label={T.practiseGroup}>
+        <ActionButton id="at1">{T.practise(FEW)}</ActionButton>
+        <ActionButton id="at10">{T.practise(MANY)}</ActionButton>
+      </ActionRow>
+      <AutoPanel prefix="at" part="button" />
+      <i class="mzbr mzbr2" aria-hidden="true"></i>
+      <ActionButton variant="link" id="atreset">{T.reset}</ActionButton>
+      <p class="enote" set:html={T.realNote}></p>
+    </div>
+    <div class="pfield rv" style="--d:4">
+      <div class="mzscores atscores" id="atscores" role="group" aria-label={T.scoresLabel}>
+        <p class="atnet" title={T.ownTitle}><span>{T.own}</span><b id="atown">–</b><small id="atownleft"></small></p>
+        {boxes.map((b) => (
+          <p class={b.cls} title={b.title}><span>{b.label}</span><b>{T.pct(pctOf(b.s.rate))}</b><small>{T.leftShort(String(Math.round(b.s.left)))}</small></p>
+        ))}
+      </div>
+      <canvas id="atboard" role="img" aria-label={T.boardAria}></canvas>
+      <div class="pstripbox mzstats">
+        <BrainMeter bare class="pmeter" id="atmeter" label={T.meterEmpty} />
+        <div class="pstripcol mzstat">
+          <p class="pcount" id="atcount">{T.curveCaption(0)}</p>
+          <LearningCurve id="atcurve" class="mzcurve" label={T.curveLabel} />
+        </div>
+      </div>
+    </div>
+    <div class="emid rv" style="--d:5">
+      <CodeBrainDock prefix="at" codeHtml={codeHtml} brainLabel={T.brainLabel}>
+        <PauseButton slot="before" prefix="at" />
+        <div id="atbbody"></div>
+        <pre class="ccode" id="atbcode"></pre>
+      </CodeBrainDock>
+      <canvas id="atnet" role="img" aria-label={T.netAria}></canvas>
+      <p class="estatus" id="atstatus">{T.newNet}</p>
+      <AutoPanel prefix="at" part="caption" />
+      <p class="eleg">{T.legend}</p>
+    </div>
+  </div>
+  <p class="vh">{story}</p>
+  <p class="vh" id="atlive" aria-live="polite"></p>
+</section>
+
+<script>
+  import { startAtajo } from './atajoScreen';
+  startAtajo();
+</script>

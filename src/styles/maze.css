@@ -1,0 +1,86 @@
+/* Laberinto y Atajo (las dos pantallas con laberinto). Reutiliza el diseño de Paleta y Snake; lo propio del atajo, en atajo.css. */
+.elab.pal.mz{grid-template-columns:252px minmax(0,1fr) minmax(0,1.1fr)}
+.mz .mzretry{display:block;width:100%;margin-top:8px;font-size:13.5px}
+.mz .mzbr{display:none}
+.mz .qstep:disabled,.mz .qgo:disabled{opacity:.45;cursor:default}
+.mzscores{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px;text-align:center}
+.mzscores p{display:flex;flex-direction:column;justify-content:space-between;gap:2px;padding:6px 4px;border:1px solid var(--line);border-radius:12px;background:#ffffff05}
+.mzscores span{font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);line-height:1.2}
+.mzscores b{font-size:28px;line-height:1.05;font-weight:700;letter-spacing:-.03em;color:var(--gold-hi);font-variant-numeric:tabular-nums}
+.mzscores small{min-height:1.2em;font-family:var(--mono);font-size:11px;line-height:1.2;color:var(--fg)}
+.mzscores .mzrule{border-color:#6aa7ff55;background:#6aa7ff0d}
+.mzscores .mzrule span,.mzscores .mzrule b{color:var(--cool)}
+.mzscores .mzrule b,.mzscores .mzinst b{font-size:22px}
+.mzscores .mzinst{border-color:#ff8a7855;background:#ff8a780d}
+.mzscores .mzinst span,.mzscores .mzinst b{color:#ff8a78}
+.mz #mzboard{display:block;width:100%;flex:1 1 0;min-height:220px}
+.mz .mzstats{flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;text-align:left}
+.mz .mzstat{flex:1 1 0;min-width:0}
+.mz .mzstat .pcount{margin:0 0 5px}
+.mz .mzcurve{display:block;width:100%;height:62px;margin:0}
+#mzbpanel .brow{grid-template-columns:104px minmax(0,1fr) 48px}
+.mz .eleg i{font-style:normal}
+#mzbpanel .ccode{white-space:pre-wrap}
+@media (max-width:899px){
+  /* Todo lo interactivo cabe sin desplazarse (375×812): modo e iconos → marcador → laberinto → cerebro y curva → red → botones → estado. */
+  :is(#laberinto,#atajo){padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+  :is(#laberinto,#atajo) .ehead .eyebrow{font-size:10px;line-height:1.2}
+  :is(#laberinto,#atajo) .ehead h2{font-size:21px;margin-top:2px;line-height:1.15}
+  :is(#laberinto,#atajo) .ehead .sub{font-size:12.5px;line-height:1.3;margin-top:3px}
+  :is(#laberinto,#atajo) .elab.mz{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;max-width:640px}
+  :is(#laberinto,#atajo) .elab>div,:is(#laberinto,#atajo) .pmore{display:contents}
+  :is(#laberinto,#atajo) .elab>div>*{flex:0 0 100%;min-width:0}
+  :is(#laberinto,#atajo) .ecode{order:1;flex:0 0 100%;height:34px;margin:0}
+  /* los paneles se abren a todo el ancho aunque sus iconos ocupen media fila */
+  :is(#laberinto,#atajo) .cpanel{width:calc(100vw - 2 * var(--gut));max-width:none}
+  :is(#laberinto,#atajo) .mzscores{order:2;margin:0;gap:6px}
+  :is(#laberinto,#atajo) .mzscores p{padding:3px 2px;border-radius:9px;gap:0}
+  :is(#laberinto,#atajo) .mzscores span{font-size:8.5px;letter-spacing:0}
+  :is(#laberinto,#atajo) .mzscores small{font-size:9.5px}
+  :is(#laberinto,#atajo) .mzscores b{font-size:19px}
+  :is(#laberinto,#atajo) .mzscores .mzrule b,:is(#laberinto,#atajo) .mzscores .mzinst b{font-size:17px}
+  #laberinto #mzboard{order:3;flex:0 0 100%;height:170px;min-height:0}
+  :is(#laberinto,#atajo) .mzstats{order:4;margin:0;gap:8px}
+  :is(#laberinto,#atajo) .pmeter{width:76px;height:57px}
+  :is(#laberinto,#atajo) .mzcurve{height:40px}
+  :is(#laberinto,#atajo) .mzstat .pcount{margin:0 0 3px;font-size:11px;white-space:nowrap;letter-spacing:-.02em}
+  :is(#laberinto,#atajo) .emid>canvas{order:5;flex:none;height:118px;min-height:0}
+  #laberinto #mzgo,#laberinto .elab>div>#mzagain,#laberinto .elab>div>#mzretry{order:6;flex:1 1 0;min-width:0;width:auto;align-self:stretch;margin:0;padding:7px 4px;font-size:12px;line-height:1.15;white-space:normal}
+  #laberinto #mz1,#laberinto #mz10{order:8;flex:1 1 0;width:auto;margin:0;padding:9px 4px;font-size:12.5px}
+  #laberinto #mzauto{order:8;display:block;flex:1.2 1 0;width:auto;margin:0;padding:9px 4px;font-size:12.5px;line-height:1.1;white-space:nowrap}
+  :is(#laberinto,#atajo) .elab>div>.estatus{order:10;flex:1 1 0;min-width:0;margin:0;text-align:left;font-size:12px;line-height:1.25;min-height:2.5em}
+  #laberinto .elab>div>#mzreset{order:10;flex:0 0 auto;margin:0}
+  :is(#laberinto,#atajo) .nautocap{order:10;flex:1 1 100%;margin:0;padding:3px 9px;font-size:12px;line-height:1.25;text-align:left}
+  /* un salto de fila entre los tres grupos de botones */
+  :is(#laberinto,#atajo) .elab>div>.mzbr{display:block;flex:0 0 100%;height:0;margin:0}
+  :is(#laberinto,#atajo) .mzbr1{order:7}
+  :is(#laberinto,#atajo) .mzbr2{order:9}
+  #laberinto[data-cap="1"] .estatus,#laberinto[data-cap="1"] #mzreset{display:none}
+  :is(#laberinto,#atajo) .eleg,:is(#laberinto,#atajo) .enote{display:none}
+}
+@media (min-width:900px){#laberinto{padding-bottom:56px}}
+@media (min-width:900px) and (max-height:900px){.mz .enote{display:none}}
+/* Ventana ancha y baja (p. ej. 1000×555): todo cabe en una pantalla, sin recortar la curva ni el pie. */
+@media (min-width:900px) and (max-height:700px){
+  :is(#laberinto,#atajo){padding-top:calc(var(--hdr) + 2px);padding-bottom:10px;padding-left:28px;padding-right:28px}
+  :is(#laberinto,#atajo) .ehead .eyebrow{font-size:10px;line-height:1.2}
+  :is(#laberinto,#atajo) .ehead h2{font-size:clamp(22px,4.6vh,32px);margin-top:2px;line-height:1.15}
+  :is(#laberinto,#atajo) .ehead .sub{font-size:13px;line-height:1.3;margin-top:2px}
+  :is(#laberinto,#atajo) .elab.mz{margin-top:8px;gap:18px}
+  :is(#laberinto,#atajo) .mzscores{margin-bottom:4px}
+  :is(#laberinto,#atajo) .mzscores p{padding:3px 4px}
+  :is(#laberinto,#atajo) .mzscores b{font-size:18px}
+  :is(#laberinto,#atajo) .mzscores small{font-size:9.5px}
+  :is(#laberinto,#atajo) .mzscores .mzrule b,:is(#laberinto,#atajo) .mzscores .mzinst b{font-size:17px}
+  :is(#laberinto,#atajo) .mzscores span{font-size:8.5px;letter-spacing:0}
+  #laberinto #mzboard{min-height:0}
+  :is(#laberinto,#atajo) .emid>canvas{min-height:0}
+  :is(#laberinto,#atajo) .mzstats{margin-top:4px;gap:8px}
+  :is(#laberinto,#atajo) .pmeter{width:76px;height:57px}
+  :is(#laberinto,#atajo) .mzstat .pcount{margin:0 0 2px;font-size:11px}
+  :is(#laberinto,#atajo) .mzcurve{height:40px}
+  :is(#laberinto,#atajo) .estatus{margin-top:2px;font-size:11.5px;line-height:1.35}
+  :is(#laberinto,#atajo) .eleg{margin-top:2px;font-size:10px;line-height:1.4}
+  :is(#laberinto,#atajo) .nautocap{margin-top:4px;padding:4px 9px;font-size:12px;line-height:1.3}
+  :is(#laberinto,#atajo)[data-cap="1"] .eleg{display:none}
+}

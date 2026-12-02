@@ -1,0 +1,80 @@
+---
+import '../../styles/lab.css';
+import '../../styles/equipo.css';
+import '../../styles/paleta.css';
+import '../../styles/snake.css';
+import '../../styles/maze.css';
+import { STATE_RGB, instinctStats, pctOf, ruleStats } from '../../data/maze';
+import { newMazeCodeState, renderCodeHtml } from '../../data/mazeCode';
+import { toLocale } from '../../i18n/core';
+import { mazeText } from '../../i18n/maze';
+import ActionButton from '../ui/ActionButton.astro';
+import ActionRow from '../ui/ActionRow.astro';
+import AutoPanel from '../ui/AutoPanel.astro';
+import BrainMeter from '../ui/BrainMeter.astro';
+import CodeBrainDock from '../ui/CodeBrainDock.astro';
+import LearningCurve from '../ui/LearningCurve.astro';
+import PauseButton from '../ui/PauseButton.astro';
+
+const locale = toLocale(Astro.currentLocale);
+const T = mazeText(locale);
+const states = T.states.map((s, i) => '<i style="color:rgb(' + STATE_RGB[i] + ')">' + s + '</i>').join(' · ');
+const codeHtml = renderCodeHtml(newMazeCodeState(), locale);
+---
+<section id="laberinto" aria-labelledby="t-laberinto">
+  <div class="ehead">
+    <p class="eyebrow rv" style="--d:0">07 · {T.eyebrow}</p>
+    <h2 id="t-laberinto" class="rv" style="--d:1">{T.title}</h2>
+    <p class="sub rv" style="--d:2">{T.sub}</p>
+  </div>
+  <div class="elab pal mz">
+    <div class="esets rv" style="--d:3">
+      <ActionButton variant="go" id="mzgo">{T.tryNew}</ActionButton>
+      <ActionButton class="mzretry" id="mzagain" disabled>{T.again}</ActionButton>
+      <ActionButton class="mzretry" id="mzretry" disabled>{T.retry}</ActionButton>
+      <i class="mzbr mzbr1" aria-hidden="true"></i>
+      <ActionRow class="pmore" label={T.practiseGroup}>
+        <ActionButton id="mz1">{T.practise(1)}</ActionButton>
+        <ActionButton id="mz10">{T.practise(10)}</ActionButton>
+      </ActionRow>
+      <AutoPanel prefix="mz" part="button" />
+      <i class="mzbr mzbr2" aria-hidden="true"></i>
+      <ActionButton variant="link" id="mzreset">{T.reset}</ActionButton>
+      <p class="enote" set:html={T.realNote}></p>
+    </div>
+    <div class="pfield rv" style="--d:4">
+      <div class="mzscores" id="mzscores" role="group" aria-label={T.scoresLabel}>
+        <p><span>{T.own}</span><b id="mzown">–</b><small id="mzownsteps"></small></p>
+        <p><span>{T.fresh}</span><b id="mznew">–</b><small id="mznewsteps"></small></p>
+        <p class="mzinst" title={T.instinctTitle}><span>{T.instinct}</span><b id="mzinstv">{T.pct(pctOf(instinctStats().rate))}</b><small>{T.stepsShort(Math.round(instinctStats().steps))}</small></p>
+        <p class="mzrule" title={T.ruleTitle}><span>{T.rule}</span><b id="mzrulev">{T.pct(pctOf(ruleStats().rate))}</b><small>{T.stepsShort(Math.round(ruleStats().steps))}</small></p>
+      </div>
+      <canvas id="mzboard" role="img" aria-label={T.boardAria}></canvas>
+      <div class="pstripbox mzstats">
+        <BrainMeter bare class="pmeter" id="mzmeter" label={T.meterEmpty} />
+        <div class="pstripcol mzstat">
+          <p class="pcount" id="mzcount">{T.curveCaption(0)}</p>
+          <LearningCurve id="mzcurve" class="mzcurve" label={T.curveLabel} />
+        </div>
+      </div>
+    </div>
+    <div class="emid rv" style="--d:5">
+      <CodeBrainDock prefix="mz" codeHtml={codeHtml} brainLabel={T.brainLabel}>
+        <PauseButton slot="before" prefix="mz" />
+        <div id="mzbbody"></div>
+        <pre class="ccode" id="mzbcode"></pre>
+      </CodeBrainDock>
+      <canvas id="mznet" role="img" aria-label={T.netAria}></canvas>
+      <p class="estatus" id="mzstatus">{T.newNet}</p>
+      <AutoPanel prefix="mz" part="caption" />
+      <p class="eleg"><span set:html={states}></span><br />{T.legend}</p>
+    </div>
+  </div>
+  <p class="vh">{T.story}</p>
+  <p class="vh" id="mzlive" aria-live="polite"></p>
+</section>
+
+<script>
+  import { startLaberinto } from './laberintoScreen';
+  startLaberinto();
+</script>
